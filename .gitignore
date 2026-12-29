@@ -1,0 +1,26 @@
+# Recordings and generated media are never committed
+recordings/
+raw/
+output/
+renders/
+exports/
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.m4v
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
+
+.env
+.env.*
+!.env.example
+.DS_Store
+node_modules/
+__pycache__/
+.venv/
