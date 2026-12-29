@@ -50,7 +50,8 @@ Folders are one level deep: files sit directly inside, with no subfolders.
 
 | Folder | Holds | In git |
 |---|---|---|
-| `sources/` | reference videos | no |
+| `sources/` | reference video files | no |
+| `references/` | catalog, one note per reference video, editing profiles | yes |
 | `raw/` | recordings before editing | no |
 | `results/` | proposals and rendered videos | no |
 | `skills/` | project skills, one file each | yes |

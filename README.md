@@ -19,6 +19,10 @@ You record the demonstration. AI proposes the edit (cuts, zooms, highlights, cap
 
 See [docs/setup.md](docs/setup.md).
 
+## Reference library
+
+[references/catalog.md](references/catalog.md) lists reference videos by content pillar and style. [references/profiles.md](references/profiles.md) holds the editing profile for each pillar.
+
 ## Recordings and media
 
 Raw recordings, rendered video and audio are never committed. `.gitignore` excludes them.
