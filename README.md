@@ -4,36 +4,28 @@ A local-first, AI-assisted workflow that turns raw screen recordings into polish
 
 ## Status
 
-**Planned. Nothing works yet.** This repository is a skeleton: no pipeline code, scripts or templates.
+**Proof of concept.** A synthetic screen recording renders to 16:9 and 9:16 with subtitles. Not yet tried on a real recording.
 
-## Planned workflow
+## Workflow
 
 You record the demonstration. AI proposes the edit (cuts, zooms, highlights, captions), you approve the plan, and the workflow renders it. Nothing is published automatically.
 
-## Planned outputs
+## Outputs
 
 - **16:9**: full technical tutorial.
 - **9:16**: short vertical video on one topic, typically 30 to 60 seconds.
 
-## Folder layout
+## Setup and usage
 
-```
-docs/       notes and design decisions
-scripts/    processing steps (none yet)
-templates/  reusable video templates (none yet)
-```
+See [docs/setup.md](docs/setup.md).
 
-## Setup
+## Reference library
 
-There is nothing to install yet. Clone the repository:
-
-```
-git clone https://github.com/kelvyn-thai/video-maker.git
-```
+[references/catalog.md](references/catalog.md) lists reference videos by content pillar and style. [references/profiles.md](references/profiles.md) holds the editing profile for each pillar.
 
 ## Recordings and media
 
-Raw recordings, rendered video and audio are never committed. `.gitignore` excludes them.
+Raw recordings, rendered video and audio are never committed. They live in `~/Documents/video-maker/`, and `.gitignore` excludes them here too.
 
 ## License
 
