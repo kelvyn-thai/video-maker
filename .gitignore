@@ -1,13 +1,14 @@
 # Recordings and generated media are never committed
 recordings/
-sources/
+[sS]ources/
 raw/
-results/
+[rR]esults/
 output/
 renders/
 exports/
 *.[mM][pP]4
 *.[mM][oO][vV]
+*.[mM]4[vV]
 *.[mM][kK][vV]
 *.[aA][vV][iI]
 *.[wW][eE][bB][mM]
