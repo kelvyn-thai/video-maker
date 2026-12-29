@@ -59,13 +59,15 @@ export function outputFrame([start, end], keeps) {
   return null;
 }
 
-/** The whole source fitted into the view, enlarged by zoom around x, y, never leaving an avoidable gap. */
+/** The whole source fitted between the view's side margins, enlarged by zoom around x, y, never leaving an avoidable gap. */
 function zoomBox(source, view, { x, y, scale }) {
-  const size = Math.min(view.width / source.width, view.height / source.height) * scale;
+  const lo = view.left ?? 0;
+  const room = view.width - (view.right ?? 0) - lo;
+  const size = Math.min(room / source.width, view.height / source.height) * scale;
   const width = source.width * size;
   const height = source.height * size;
   const place = (length, room, f) => (length <= room ? (room - length) / 2 : clamp(room / 2 - f * length, room - length, 0));
-  return { width, height, left: place(width, view.width, x), top: place(height, view.height, y) };
+  return { width, height, left: lo + place(width, room, x), top: place(height, view.height, y) };
 }
 
 /** The source placed so that the whole region is visible inside the view's side margins. */
@@ -99,6 +101,7 @@ export function frameAt({ t, clipStart = 0, zooms, focus, source, view, ramp = 0
   // A move that started before this clip was cut away, so the clip opens on the final position.
   let box = since <= clipStart ? place(current) : blend(place(previous), place(current), smooth((t - since) / ramp));
   const zoom = zooms.find((z) => t > z.start && t < z.end);
-  if (zoom) box = blend(box, zoomBox(source, view, zoom), smooth(Math.min(t - zoom.start, zoom.end - t) / ramp));
+  const zoomed = zoom && (zoom.start < clipStart ? Infinity : t - zoom.start);
+  if (zoom) box = blend(box, zoomBox(source, view, zoom), smooth(Math.min(zoomed, zoom.end - t) / ramp));
   return box;
 }

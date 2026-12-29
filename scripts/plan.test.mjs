@@ -44,6 +44,8 @@ test("bad zooms, focus areas and unknown fields are rejected", () => {
   rejects((p) => { p.landscape.zooms[0].x = 2; }, /landscape\.zooms\[0\]\.x/);
   rejects((p) => { p.landscape.zooms.push({ start: 3, end: 6, x: 0, y: 0, scale: 2 }); }, /landscape\.zooms\[1\]: overlaps/);
   rejects((p) => { p.portrait.focus[0].x = 0.8; }, /portrait\.focus\[0\]: reaches outside/);
+  rejects((p) => { p.portrait.zooms = [{ start: 18, end: 22, x: 0, y: 0, scale: 2 }]; }, /portrait\.zooms: a zoom runs during a focus area at 18s/);
+  rejects((p) => { p.source.duration = 200; }, /source\.duration/);
   rejects((p) => { p.portrait.focus[0].width = 0.01; }, /at least 0\.1/);
   rejects((p) => { p.video = "../../escaped.mp4"; }, /video/);
   rejects((p) => { p.source.width = 10; }, /source\.width/);

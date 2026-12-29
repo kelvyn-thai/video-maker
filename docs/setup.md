@@ -37,7 +37,7 @@ Record with Cmd+Shift+5 and put the file in `~/Documents/video-maker/raw/`. Name
 node scripts/video.mjs propose demo.mp4 --lang en   # or vi
 # in ~/Documents/video-maker/results: read demo-timeline.md, look at demo-contact.jpg and every demo-privacy-*.jpg,
 # then edit demo-edit.json and demo-captions.json
-node scripts/video.mjs check demo                   # validates the plan, renders demo-check-landscape.jpg and demo-check-portrait.jpg
+node scripts/video.mjs check demo                   # writes demo-review.md, demo-check-landscape.jpg and demo-check-portrait.jpg
 node scripts/video.mjs approve demo                 # you, in your own terminal
 node scripts/video.mjs render demo                  # demo-landscape.mp4 and .srt, demo-portrait.mp4 and .srt
 ```
@@ -61,7 +61,7 @@ Times are seconds in the recording. Positions and sizes are fractions of the pic
 
 ### Approval and retries
 
-- `approve` works only for a person at a terminal, and only when the privacy review is finished and the check frames are current. It covers the exact recording, plan and captions. Any change cancels it. It prevents accidents; it cannot stop someone who deliberately forges the file.
+- `approve` works only for a person at a terminal, and only when the privacy review is finished and the check frames are current. It covers the exact recording, plan, captions and video template (`src/`). Any change cancels it. It prevents accidents; it cannot stop someone who deliberately forges the file.
 - A stopped `propose` or `render` continues when you run it again. Finished parts are kept.
 - Existing files are never replaced unless you add `--replace`. `propose --replace` keeps the old plan and captions as `-backup-` files.
 
@@ -85,6 +85,8 @@ Folders are one level deep: files sit directly inside, with no subfolders. Media
 
 - Zoom targets are chosen by hand or by the agent from the contact sheet. There is no click or cursor tracking.
 - A silent part is cut only when the picture is also still. Silent loading screens are kept and listed in the timeline, so cut those by hand.
+- Speech quieter than -35 dB is treated as silence and is not transcribed.
+- The tool checks that a finding's time is covered by a hidden area, not that the area is in the right place. The check frames show that.
 - The privacy sheets show a frame every 5 s and one at each visible change, at most one per second. Something shown for less time can be missed.
 - The portrait margins are conservative estimates. TikTok and YouTube publish figures for ads, not for normal posts.
 - Subtitles need review. A synthetic Vietnamese test heard "pods" as "thốt", and the term list did not fix it.

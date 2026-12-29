@@ -65,6 +65,7 @@ export function parsePlan(value, transcript, actual) {
   for (const key of /** @type {const} */ (["width", "height"])) {
     if (plan.source[key] !== actual[key]) problems.push(`source.${key}: is ${plan.source[key]} but the working copy has ${actual[key]}`);
   }
+  if (Math.abs(plan.source.duration - actual.duration) > 1 / FPS) problems.push(`source.duration: is ${plan.source.duration} but the working copy is ${actual.duration}s long`);
   spoken(shared, "captions.json");
   const formats = Object.entries({ landscape: plan.landscape, portrait: plan.portrait }).flatMap(([id, f]) => (f ? [{ id, ...f }] : []));
   for (const f of formats) {
@@ -75,6 +76,9 @@ export function parsePlan(value, transcript, actual) {
   if (plan.portrait) {
     ranges(timed(plan.portrait.focus), "portrait.focus");
     regions(plan.portrait.focus, "portrait.focus", 0.1);
+    for (const [at] of intersectRanges(timed(plan.portrait.zooms), timed(plan.portrait.focus))) {
+      problems.push(`portrait.zooms: a zoom runs during a focus area at ${at}s and would hide it; use one or the other`);
+    }
     const length = plan.portrait.keeps.reduce((n, [a, b]) => n + b - a, 0);
     if (!plan.portrait.allowAnyLength && (length < 30 || length > 60)) {
       problems.push(`portrait.keeps: the short is ${length.toFixed(1)}s, not 30 to 60s; change the keeps or set "allowAnyLength": true`);

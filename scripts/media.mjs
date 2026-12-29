@@ -39,8 +39,8 @@ export function save(file, value) {
   fs.renameSync(partial, file);
 }
 
-/** One hash over the recording, the working copy, the exact edit plan and the exact captions. */
-export const approvalHash = ({ source, input, edit, captions }) => sha256(JSON.stringify([source, input, edit, captions]));
+/** One hash over the recording, the working copy, the exact edit plan and captions, and the template that draws them. */
+export const approvalHash = ({ source, input, edit, captions, template }) => sha256(JSON.stringify([source, input, edit, captions, template]));
 
 /** Why this process may not record an approval, or null. Approval belongs to a person at a terminal. */
 export function approvalBlocker(env, stdin, stdout) {

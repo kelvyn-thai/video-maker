@@ -38,7 +38,7 @@ test("saving replaces a link instead of writing through it", () => {
 });
 
 test("changing any approved part changes the approval hash", () => {
-  const parts = { source: "1", input: "2", edit: "3", captions: "4" };
+  const parts = { source: "1", input: "2", edit: "3", captions: "4", template: "5" };
   for (const key of Object.keys(parts)) assert.notEqual(approvalHash({ ...parts, [key]: "x" }), approvalHash(parts));
 });
 

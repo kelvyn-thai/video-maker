@@ -11,7 +11,7 @@ Recordings are in `~/Documents/video-maker/raw/` and output goes to `~/Documents
 4. Pick the content pillar and follow its profile in `references/profiles.md`. Edit the plan (fields: `docs/setup.md`): check the landscape cuts and the silent parts that were kept, add zooms, and fix words in `<name>-captions.json`.
 5. Plan the short in `portrait`: one topic, its own keeps totalling 30 to 60 s, and a focus area for each part.
 6. `node scripts/video.mjs check <name>`. Look at both `<name>-check-*.jpg` sheets: readable text, nothing important cut off, everything confidential covered. Fix and repeat.
-7. Show the person the timeline and the sheets, and give them this command for their own terminal: `node scripts/video.mjs approve <name>`. Never run it yourself, write an approval file or work around the check. Any later edit needs a new check and a new approval.
+7. Show the person `<name>-review.md` and the sheets, and give them this command for their own terminal: `node scripts/video.mjs approve <name>`. Never run it yourself, write an approval file or work around the check. Any later edit needs a new check and a new approval.
 8. `node scripts/video.mjs render <name>`, then look at frames from both videos for readability, framing and privacy.
 9. Deliver the files. Never publish.
 

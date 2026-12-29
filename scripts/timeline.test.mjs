@@ -54,3 +54,16 @@ test("framing moves smoothly between focus areas, and a clip opens on its area",
   assert.equal(at(1).width, 1080);
   assert.deepEqual(at(9), at(1));
 });
+
+test("without a focus area the whole portrait picture stays between the side margins", () => {
+  const view = { width: 1080, height: 782, left: SAFE.left, right: SAFE.right };
+  const f = frameAt({ source, view, zooms: [], focus: [], t: 1 });
+  assert.equal(f.left, SAFE.left);
+  assert.equal(f.left + f.width, FORMATS.portrait.width - SAFE.right);
+});
+
+test("a clip that starts inside a zoom opens zoomed in", () => {
+  const args = { source, view: source, focus: [], zooms: [{ start: 12, end: 18, x: 0.5, y: 0.5, scale: 2 }] };
+  assert.equal(frameAt({ ...args, t: 12.1, clipStart: 12.1 }).width, 3200);
+  assert.ok(frameAt({ ...args, t: 12.1, clipStart: 10 }).width < 3200);
+});

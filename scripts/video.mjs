@@ -1,6 +1,6 @@
 // Media lives in ~/Documents/video-maker (override: VIDEO_MAKER_MEDIA), outside this public repo. Files in raw/ are only read.
 // propose <file in raw/> [--lang en|vi] [--replace]  -> results/<name>-{input.mp4,captions.json,edit.json,timeline.md,contact.jpg,privacy-*.jpg}
-// check <name>                 -> validates the plan and renders still frames: results/<name>-check-{landscape,portrait}.jpg
+// check <name>                 -> validates the plan and renders still frames: results/<name>-{review.md,check-landscape.jpg,check-portrait.jpg}
 // approve <name>               -> a person confirms the checked plan at a terminal: results/<name>-approval.json
 // render <name> [--replace]    -> results/<name>-{landscape,portrait}.{mp4,srt}, only for an approved, unchanged plan
 import { execFileSync, spawnSync } from "node:child_process";
@@ -53,6 +53,7 @@ function transcribe(input, lang, silences, duration) {
   return keepsFromSilences(silences, duration).flatMap(([from, to]) => {
     const part = path.join(work, "part.wav");
     ffmpeg("-ss", String(from), "-to", String(to), "-i", wav, part);
+    fs.rmSync(path.join(work, "words.json"), { force: true });
     run("whisper-cli", ["-m", MODEL, "-f", part, "-l", lang, ...terms, "-ml", "1", "-sow", "-oj", "-of", path.join(work, "words")]);
     const at = (ms) => Math.round(from * 1000 + Math.min(ms, (to - from) * 1000));
     return readJson(path.join(work, "words.json")).transcription
@@ -74,7 +75,7 @@ function propose(target, { lang = "en", replace = false }) {
   if (!replace && existing.includes("edit.json")) throw new Error(`${out("edit.json")} exists. Edit that plan, or use --replace to start again (the old plan is kept as a backup)`);
   if (!replace && existing.length && !sameJob) throw new Error(`${name}-${existing[0]} in results/ belongs to another recording or language. Rename the recording, or use --replace`);
   if (replace) {
-    const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+    const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 17);
     for (const f of ["edit", "captions"]) if (fs.existsSync(out(`${f}.json`))) fs.renameSync(out(`${f}.json`), out(`${f}-backup-${stamp}.json`));
   }
   if (!sameJob) save(out("job.json"), job = { source, lang });
@@ -123,7 +124,7 @@ function propose(target, { lang = "en", replace = false }) {
   };
   parsePlan(plan, captions, { width, height, duration });
   const quiet = silences.flatMap((s) => intersectRanges([s], keeps, 1.2));
-  save(out("timeline.md"), `${describePlan(name, plan)}\n## Silent parts that were kept\n\nThe picture changes there. Cut the ones that only show waiting.\n\n${quiet.map(([a, b]) => `- ${a.toFixed(1)}s to ${b.toFixed(1)}s`).join("\n") || "None."}\n${narration(captions)}`);
+  save(out("timeline.md"), `${describePlan(name, plan)}\n## Silent parts that were kept\n\nThe picture changes there. Cut the ones that only show waiting. Speech this quiet is not in the transcript.\n\n${quiet.map(([a, b]) => `- ${a.toFixed(1)}s to ${b.toFixed(1)}s`).join("\n") || "None."}\n${narration(captions)}`);
   save(out("edit.json"), plan); // last: its presence means the proposal is complete
   console.log(`Proposed: ${out("timeline.md")}\nPrivacy sheets to look through: ${sheets().length}`);
 }
@@ -149,7 +150,8 @@ function load(name) {
   fs.copyFileSync(out("input.mp4"), input, fs.constants.COPYFILE_FICLONE);
   const { plan, captions } = parsePlan(edit.value, transcript.value, probe(input));
   if (sha256File(rawFile(library, plan.source.file)) !== plan.source.sha256) throw new Error(`${plan.source.file} is not the recording this plan was made from`);
-  const hash = approvalHash({ source: plan.source.sha256, input: sha256File(input), edit: edit.hash, captions: transcript.hash });
+  const hash = approvalHash({ source: plan.source.sha256, input: sha256File(input), edit: edit.hash, captions: transcript.hash,
+    template: ["index.tsx", "timeline.js"].map((f) => sha256File(path.join(root, "src", f))).join() });
   const formats = Object.keys(FORMATS).filter((id) => plan[id]).map((id) => {
     const { keeps, zooms, focus = [] } = plan[id];
     const props = path.join(work, `${id}.json`);
@@ -171,7 +173,8 @@ function load(name) {
 
 function check(name) {
   const { out, plan, captions, hash, formats, remotion } = load(name);
-  save(out("timeline.md"), describePlan(name, plan) + narration(captions)
+  fs.rmSync(out("check.json"), { force: true }); // an interrupted check does not count
+  save(out("review.md"), describePlan(name, plan) + narration(captions)
     + formats.filter((f) => plan[f.id].captions).map((f) => narration(f.captions, `${f.id} only`)).join(""));
   for (const f of formats) {
     // The middle of every kept part, focus area, zoom, hidden area and finding, and just outside each hidden area.
@@ -186,6 +189,7 @@ function check(name) {
   save(out("check.json"), { hash });
   const open = openPrivacyIssues(plan);
   console.log(`The plan is valid. Look at ${formats.map((f) => out(`check-${f.id}.jpg`)).join(" and ")}`);
+  if (!plan.portrait) console.log("Note: no portrait short is planned, so only the landscape video will be made.");
   if (formats.some((f) => f.id === "portrait" && !f.focus.length)) console.log("Note: portrait has no focus areas, so the whole screen is shown small.");
   console.log(open.length ? `Not ready for approval:\n${open.map((s) => `  - ${s}`).join("\n")}` : "Ready for approval by a person: approve " + name);
 }
@@ -197,21 +201,21 @@ async function approve(name) {
   const open = openPrivacyIssues(plan);
   if (open.length) throw new Error(`the privacy review is not finished:\n${open.map((s) => `  - ${s}`).join("\n")}`);
   if (readJson(out("check.json"))?.hash !== hash) throw new Error("the plan changed since its last check. Run check again and look at the new frames");
-  console.log(`${describePlan(name, plan)}\nFrames: ${formats.map((f) => out(`check-${f.id}.jpg`)).join("\n        ")}\nNarration: ${out("timeline.md")}\n`);
+  console.log(`${describePlan(name, plan)}\nFrames: ${formats.map((f) => out(`check-${f.id}.jpg`)).join("\n        ")}\nNarration: ${out("review.md")}\n`);
   const phrase = `approve ${hash.slice(0, 8)}`;
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await terminal.question(`Approving confirms that you looked at these frames and that nothing confidential is visible or spoken.\nType "${phrase}" to approve: `);
   terminal.close();
   if (answer.trim() !== phrase) throw new Error("not approved");
   save(out("approval.json"), { hash, approvedAt: new Date().toISOString() });
-  console.log("Approved. Any change to the recording, plan or captions cancels this approval.");
+  console.log("Approved. Any change to the recording, plan, captions or video template cancels this approval.");
 }
 
 function render(name, { replace = false }) {
   const { out, hash, formats, remotion } = load(name);
   const approval = readJson(out("approval.json"));
   if (!approval) throw new Error("this plan is not approved. A person has to run approve first");
-  if (approval.hash !== hash) throw new Error("the recording, plan or captions changed after approval. Run check, then a person has to approve again");
+  if (approval.hash !== hash) throw new Error("the recording, plan, captions or video template changed after approval. Run check, then a person has to approve again");
   let records = readJson(out("renders.json")) ?? {};
   const jobs = formats.map((f) => {
     const files = { mp4: out(`${f.id}.mp4`), srt: out(`${f.id}.srt`) };
