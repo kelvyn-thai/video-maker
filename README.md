@@ -25,7 +25,7 @@ See [docs/setup.md](docs/setup.md).
 
 ## Recordings and media
 
-Raw recordings, rendered video and audio are never committed. `.gitignore` excludes them.
+Raw recordings, rendered video and audio are never committed. They live in `~/Documents/video-maker/`, and `.gitignore` excludes them here too.
 
 ## License
 

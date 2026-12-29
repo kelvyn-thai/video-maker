@@ -1,7 +1,7 @@
 ---
 id: ref2
 source: https://vt.tiktok.com/ZStr136vM/
-file: sources/ref2.mp4
+file: ~/Documents/video-maker/sources/ref2.mp4
 pillar: software-engineering, ai-tools
 style: motion-explainer, screen-tutorial
 aspect: 9:16

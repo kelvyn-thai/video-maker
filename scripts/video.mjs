@@ -1,4 +1,5 @@
-// propose <recording> [--lang en|vi]  -> results/<name>-{input.mp4,edit.json,captions.json,timeline.md,contact.jpg}
+// Media lives in ~/Documents/video-maker (override: VIDEO_MAKER_MEDIA), outside this public repo.
+// propose <file in raw/> [--lang en|vi]  -> results/<name>-{input.mp4,edit.json,captions.json,timeline.md,contact.jpg}
 // render <name>                       -> results/<name>-{landscape.mp4,portrait.mp4,subtitles.srt}
 // studio <name>                       -> preview and tweak in Remotion Studio
 import { execFileSync, spawnSync } from "node:child_process";
@@ -17,19 +18,20 @@ const save = (f, v) => fs.writeFileSync(f, typeof v === "string" ? v : JSON.stri
 
 const [command, target, ...rest] = process.argv.slice(2);
 if (!["propose", "render", "studio"].includes(command) || !target) {
-  console.error("usage: video.mjs propose <recording> [--lang en|vi] | render <name> | studio <name>");
+  console.error("usage: video.mjs propose <file in raw/> [--lang en|vi] | render <name> | studio <name>");
   process.exit(1);
 }
 const name = path.parse(target).name.replace(/[^\p{L}\p{N}_-]+/gu, "-");
-const out = (file) => path.join(root, "results", `${name}-${file}`); // results/ stays flat
+const library = process.env.VIDEO_MAKER_MEDIA ?? path.join(os.homedir(), "Documents/video-maker");
+const out = (file) => path.join(library, "results", `${name}-${file}`); // results/ stays flat
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "video-maker-"));
 process.on("exit", () => fs.rmSync(work, { recursive: true, force: true }));
 
 if (command === "propose") {
-  const input = path.resolve(target);
+  const input = path.resolve(library, "raw", target); // an absolute path also works
   const lang = rest[0] === "--lang" ? rest[1] : "en";
   if (fs.existsSync(out("edit.json"))) throw new Error(`${out("edit.json")} exists; delete it to propose again`);
-  fs.mkdirSync(path.join(root, "results"), { recursive: true });
+  fs.mkdirSync(path.join(library, "results"), { recursive: true });
   // Constant 30 fps H.264 working copy (screen recorders write variable frame rate). The original is only read.
   run(`${FFMPEG}/ffmpeg`, ["-y", "-i", input, "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264",
     "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out("input.mp4")]);
@@ -67,7 +69,7 @@ if (command === "propose") {
   const text = createTikTokStyleCaptions({ captions, combineTokensWithinMilliseconds: 2500 }).pages
     .map((p) => `- ${(p.startMs / 1000).toFixed(1)}s ${p.text.trim()}`).join("\n");
   save(out("timeline.md"), `# ${name}: proposed edit (approve before rendering)\n\nSource ${duration.toFixed(1)}s, ${v.width}x${v.height}.\n\n## Keep\n${keeps.map(([a, b]) => `- ${a}s to ${b}s`).join("\n")}\n\n## Zooms\nNone yet. Add to ${name}-edit.json as {"start","end","x","y","scale"}: seconds in the source, x and y from 0 to 1.\n\n## Narration (source time)\n${text}\n`);
-  console.log(`Proposed: ${path.relative(root, out("timeline.md"))}`);
+  console.log(`Proposed: ${out("timeline.md")}`);
 } else {
   const edit = json(out("edit.json"));
   const captions = json(out("captions.json"));

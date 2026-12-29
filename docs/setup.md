@@ -31,29 +31,29 @@ Not installed: HyperFrames, openai-whisper, OBS Studio.
 
 ## Use
 
-Record with Cmd+Shift+5 and put the file in `raw/`. The original is only read.
+Record with Cmd+Shift+5 and put the file in `~/Documents/video-maker/raw/`. The original is only read.
 
 ```sh
-node scripts/video.mjs propose raw/demo.mp4 --lang en   # or vi
-# review results/demo-timeline.md and demo-contact.jpg, edit demo-edit.json and demo-captions.json
+node scripts/video.mjs propose demo.mp4 --lang en   # or vi
+# in ~/Documents/video-maker/results: review demo-timeline.md and demo-contact.jpg, edit demo-edit.json and demo-captions.json
 node scripts/video.mjs studio demo                      # optional preview
 node scripts/video.mjs render demo                      # demo-landscape.mp4, demo-portrait.mp4, demo-subtitles.srt
 ```
 
 `demo-edit.json` holds `keeps` (parts to keep), `zooms` (`start`, `end` in source seconds, `x`, `y` from 0 to 1, `scale`) and `portraitFocus`.
 
-Test without a recording: `./scripts/make-sample.sh en` (or `vi`) writes a synthetic clip to `raw/`. Checks: `npm test`, `npm run typecheck`.
+Test without a recording: `./scripts/make-sample.sh en` (or `vi`) writes a synthetic clip to `~/Documents/video-maker/raw/`. Checks: `npm test`, `npm run typecheck`.
 
 ## Folders
 
-Folders are one level deep: files sit directly inside, with no subfolders.
+Folders are one level deep: files sit directly inside, with no subfolders. Media stays outside the repository, in `~/Documents/video-maker/`. Set `VIDEO_MAKER_MEDIA` to use another folder.
 
 | Folder | Holds | In git |
 |---|---|---|
-| `sources/` | reference video files | no |
+| `~/Documents/video-maker/sources/` | reference video files | no |
 | `references/` | catalog, one note per reference video, editing profiles | yes |
-| `raw/` | recordings before editing | no |
-| `results/` | proposals and rendered videos | no |
+| `~/Documents/video-maker/raw/` | recordings before editing | no |
+| `~/Documents/video-maker/results/` | proposals and rendered videos | no |
 | `skills/` | project skills, one file each | yes |
 | `languages/` | `eng.txt`, `vi.txt`: names whisper should recognise | yes |
 | `docs/` | documents | yes |
