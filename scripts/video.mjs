@@ -21,7 +21,9 @@ const LANGUAGES = { en: "eng.txt", vi: "vi.txt" }; // names whisper tends to mis
 const library = path.resolve(process.env.VIDEO_MAKER_MEDIA ?? path.join(os.homedir(), "Documents/video-maker"));
 const results = path.join(library, "results"); // stays flat
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "video-maker-"));
-process.on("exit", () => fs.rmSync(work, { recursive: true, force: true }));
+const partials = []; // half-written results, removed however this run ends
+process.on("exit", () => [work, ...partials].forEach((f) => fs.rmSync(f, { recursive: true, force: true })));
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1)); // so that the cleanup above runs
 
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).toString();
 const ffmpeg = (...args) => run(`${FFMPEG}/ffmpeg`, ["-y", ...args]);
@@ -80,6 +82,7 @@ function propose(target, { lang = "en", replace = false }) {
   // Constant 30 fps H.264 working copy (screen recorders write variable frame rate).
   if (!job.input || !fs.existsSync(out("input.mp4")) || sha256File(out("input.mp4")) !== job.input) {
     console.log("1/4 Making the working copy");
+    partials.push(out("input.partial.mp4"));
     ffmpeg("-i", input, "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264",
       "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out("input.partial.mp4"));
     save(out("job.json"), job = { ...job, input: sha256File(out("input.partial.mp4")) });
@@ -126,7 +129,7 @@ function propose(target, { lang = "en", replace = false }) {
 }
 
 const pages = (captions) => createTikTokStyleCaptions({ captions, combineTokensWithinMilliseconds: 2500 }).pages;
-const narration = (captions) => `\n## Narration (source time)\n\n${pages(captions).map((p) => `- ${(p.startMs / 1000).toFixed(1)}s ${p.text.trim()}`).join("\n") || "None."}\n`;
+const narration = (captions, note = "source time") => `\n## Narration (${note})\n\n${pages(captions).map((p) => `- ${(p.startMs / 1000).toFixed(1)}s ${p.text.trim()}`).join("\n") || "None."}\n`;
 
 /** Read, verify and validate a proposal. Later steps use only what was hashed here, never the files again. */
 function load(name) {
@@ -168,7 +171,8 @@ function load(name) {
 
 function check(name) {
   const { out, plan, captions, hash, formats, remotion } = load(name);
-  save(out("timeline.md"), describePlan(name, plan) + narration(captions));
+  save(out("timeline.md"), describePlan(name, plan) + narration(captions)
+    + formats.filter((f) => plan[f.id].captions).map((f) => narration(f.captions, `${f.id} only`)).join(""));
   for (const f of formats) {
     // The middle of every kept part, focus area, zoom, hidden area and finding, and just outside each hidden area.
     const edges = plan.privacy.redactions.flatMap((r) => [[r.start - 0.2, r.start - 0.1], [r.end + 0.1, r.end + 0.2]]);
@@ -218,6 +222,7 @@ function render(name, { replace = false }) {
   for (const { f, files, state } of jobs) {
     if (state === "skip") { console.log(`${f.id}: already finished`); continue; }
     const partial = { mp4: out(`${f.id}.partial.mp4`), srt: out(`${f.id}.partial.srt`) };
+    partials.push(...Object.values(partial));
     save(partial.srt, serializeSrt({
       lines: pages(remapCaptions(f.captions, f.keeps)).map((p) => [{ text: p.text.trim(), startMs: p.startMs, endMs: p.tokens.at(-1).toMs, timestampMs: null, confidence: null }]),
     }));
