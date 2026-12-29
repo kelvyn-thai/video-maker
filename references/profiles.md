@@ -15,8 +15,8 @@
 
 | Pillar | Main | Also works | Based on |
 |---|---|---|---|
-| AI Tools & Automation | Hybrid Tutorial, Screen Tutorial | Motion Explainer | ref1, ref2, ref3 |
-| Software Engineering | Screen Tutorial, Motion Explainer | Hybrid Tutorial, Data Visualization | ref2 |
+| AI Tools & Automation | Hybrid Tutorial, Screen Tutorial | Motion Explainer | ai-tools-six-claude-features, software-engineering-chrome-devtools-mcp, ai-tools-edit-video-with-claude-code |
+| Software Engineering | Screen Tutorial, Motion Explainer | Hybrid Tutorial, Data Visualization | software-engineering-chrome-devtools-mcp |
 | Personal Finance & Investment | Data Visualization, Talking Head | Motion Explainer | judgment, no reference yet |
 | Life at 30 | Storytelling, Talking Head | none yet | judgment, no reference yet |
 | Career Development | Talking Head, Storytelling | Motion Explainer, Screen Tutorial | judgment, no reference yet |

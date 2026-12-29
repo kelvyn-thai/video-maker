@@ -1,16 +1,16 @@
 # Reference catalog
 
-One row per video, one note per row. Pillar and style are separate tags, and both can hold several values.
-Search from the repo root, for example `grep -l "style:.*motion-explainer" references/ref*.md` or `grep -ril "progress bar" references/`.
+One row per video, one note per row. The video and its note share one name: `<pillar>-<topic>`. Pillar and style are separate tags, and both can hold several values.
+Search from the repo root, for example `grep -l "style:.*motion-explainer" references/*.md` or `grep -ril "progress bar" references/`.
 
 Pillars: `ai-tools`, `software-engineering`, `finance`, `life-at-30`, `career`
 Styles: `screen-tutorial`, `motion-explainer`, `talking-head`, `storytelling`, `data-visualization`, `hybrid-tutorial`
 
 | Note | Pillar | Style | Format | Topic | Source | Local file |
 |---|---|---|---|---|---|---|
-| [ref1](ref1.md) | ai-tools | hybrid-tutorial, talking-head, screen-tutorial | 16:9, 20:06 | Six new product features | [TikTok](https://vt.tiktok.com/ZStr1oLag/) | `~/Documents/video-maker/sources/ref1.mp4` |
-| [ref2](ref2.md) | software-engineering, ai-tools | motion-explainer, screen-tutorial | 9:16, 1:37 | What a browser debugging tool adds for AI agents | [TikTok](https://vt.tiktok.com/ZStr136vM/) | `~/Documents/video-maker/sources/ref2.mp4` |
-| [ref3](ref3.md) | ai-tools | motion-explainer | 9:16, 1:08 | Four steps to edit video with an AI agent | [TikTok](https://vt.tiktok.com/ZStr1fC9m/) | `~/Documents/video-maker/sources/ref3.mp4` |
+| [ai-tools-six-claude-features](ai-tools-six-claude-features.md) | ai-tools | hybrid-tutorial, talking-head, screen-tutorial | 16:9, 20:06 | Six new product features | [TikTok](https://vt.tiktok.com/ZStr1oLag/) | `~/Documents/video-maker/sources/ai-tools-six-claude-features.mp4` |
+| [software-engineering-chrome-devtools-mcp](software-engineering-chrome-devtools-mcp.md) | software-engineering, ai-tools | motion-explainer, screen-tutorial | 9:16, 1:37 | What a browser debugging tool adds for AI agents | [TikTok](https://vt.tiktok.com/ZStr136vM/) | `~/Documents/video-maker/sources/software-engineering-chrome-devtools-mcp.mp4` |
+| [ai-tools-edit-video-with-claude-code](ai-tools-edit-video-with-claude-code.md) | ai-tools | motion-explainer | 9:16, 1:08 | Four steps to edit video with an AI agent | [TikTok](https://vt.tiktok.com/ZStr1fC9m/) | `~/Documents/video-maker/sources/ai-tools-edit-video-with-claude-code.mp4` |
 
 ## Placeholders
 

@@ -1,7 +1,7 @@
 ---
-id: ref3
+id: ai-tools-edit-video-with-claude-code
 source: https://vt.tiktok.com/ZStr1fC9m/
-file: ~/Documents/video-maker/sources/ref3.mp4
+file: ~/Documents/video-maker/sources/ai-tools-edit-video-with-claude-code.mp4
 pillar: ai-tools
 style: motion-explainer
 aspect: 9:16

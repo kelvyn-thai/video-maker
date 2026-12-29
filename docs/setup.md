@@ -31,7 +31,7 @@ Not installed: HyperFrames, openai-whisper, OBS Studio.
 
 ## Use
 
-Record with Cmd+Shift+5 and put the file in `~/Documents/video-maker/raw/`. The original is only read.
+Record with Cmd+Shift+5 and put the file in `~/Documents/video-maker/raw/`. Name it `<pillar>-<topic>.mp4`, for example `career-first-tech-lead-role.mp4`; the results reuse that name. The original is only read.
 
 ```sh
 node scripts/video.mjs propose demo.mp4 --lang en   # or vi
