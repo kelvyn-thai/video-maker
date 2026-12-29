@@ -25,7 +25,7 @@ The first render also downloads Remotion's headless Chrome.
 | whisper.cpp | 1.9.6 | MIT |
 | Whisper large-v3-turbo model | ggml | MIT |
 | yt-dlp | 2026.12.12 | Unlicense |
-| Official Remotion skills | commit `f5a5c35` | no license file upstream, so they are fetched and not committed |
+| Official Remotion skills | commit `f5a5c35` | no license file upstream, so they are fetched to `~/.cache/video-maker/` and not committed |
 
 Not installed: HyperFrames, openai-whisper, OBS Studio.
 
@@ -35,29 +35,31 @@ Record with Cmd+Shift+5 and put the file in `raw/`. The original is only read.
 
 ```sh
 node scripts/video.mjs propose raw/demo.mp4 --lang en   # or vi
-# review results/demo/timeline.md and contact.jpg, edit edit.json and captions.json
+# review results/demo-timeline.md and demo-contact.jpg, edit demo-edit.json and demo-captions.json
 node scripts/video.mjs studio demo                      # optional preview
-node scripts/video.mjs render demo                      # landscape.mp4, portrait.mp4, subtitles.srt
+node scripts/video.mjs render demo                      # demo-landscape.mp4, demo-portrait.mp4, demo-subtitles.srt
 ```
 
-`edit.json` holds `keeps` (parts to keep), `zooms` (`start`, `end` in source seconds, `x`, `y` from 0 to 1, `scale`) and `portraitFocus`.
+`demo-edit.json` holds `keeps` (parts to keep), `zooms` (`start`, `end` in source seconds, `x`, `y` from 0 to 1, `scale`) and `portraitFocus`.
 
 Test without a recording: `./scripts/make-sample.sh en` (or `vi`) writes a synthetic clip to `raw/`. Checks: `npm test`, `npm run typecheck`.
 
 ## Folders
 
+Folders are one level deep: files sit directly inside, with no subfolders.
+
 | Folder | Holds | In git |
 |---|---|---|
-| `sources/reference/` | reference videos | no |
+| `sources/` | reference videos | no |
 | `raw/` | recordings before editing | no |
 | `results/` | proposals and rendered videos | no |
-| `skills/` | project skills; `skills/vendor/` is fetched | own skills only |
-| `languages/eng`, `languages/vi` | names whisper should recognise | yes |
+| `skills/` | project skills, one file each | yes |
+| `languages/` | `eng.txt`, `vi.txt`: names whisper should recognise | yes |
 | `docs/` | documents | yes |
 
 ## Known limits
 
-- Zoom targets are chosen by hand or by the agent from `contact.jpg`. There is no click or cursor tracking.
+- Zoom targets are chosen by hand or by the agent from the contact sheet. There is no click or cursor tracking.
 - Cuts come from silence only. Silent on-screen work longer than 1.2 s is proposed for cutting, so check the keep list.
 - Subtitles need review. A synthetic Vietnamese test heard "pods" as "thốt", and the term list did not fix it.
 - No webcam layer, audio loudness pass or automatic redaction yet. Check recordings for secrets before publishing.
