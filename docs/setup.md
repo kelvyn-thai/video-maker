@@ -35,12 +35,35 @@ Record with Cmd+Shift+5 and put the file in `~/Documents/video-maker/raw/`. Name
 
 ```sh
 node scripts/video.mjs propose demo.mp4 --lang en   # or vi
-# in ~/Documents/video-maker/results: review demo-timeline.md and demo-contact.jpg, edit demo-edit.json and demo-captions.json
-node scripts/video.mjs studio demo                      # optional preview
-node scripts/video.mjs render demo                      # demo-landscape.mp4, demo-portrait.mp4, demo-subtitles.srt
+# in ~/Documents/video-maker/results: read demo-timeline.md, look at demo-contact.jpg and every demo-privacy-*.jpg,
+# then edit demo-edit.json and demo-captions.json
+node scripts/video.mjs check demo                   # validates the plan, renders demo-check-landscape.jpg and demo-check-portrait.jpg
+node scripts/video.mjs approve demo                 # you, in your own terminal
+node scripts/video.mjs render demo                  # demo-landscape.mp4 and .srt, demo-portrait.mp4 and .srt
 ```
 
-`demo-edit.json` holds `keeps` (parts to keep), `zooms` (`start`, `end` in source seconds, `x`, `y` from 0 to 1, `scale`) and `portraitFocus`.
+A recording must be a file inside `raw/`. The command takes its name, not a full path.
+
+### The edit plan
+
+Times are seconds in the recording. Positions and sizes are fractions of the picture, from 0 to 1.
+
+| Field in `demo-edit.json` | Meaning |
+|---|---|
+| `landscape.keeps`, `portrait.keeps` | parts to keep as `[start, end]`, independent for each video |
+| `zooms` (both) | `start`, `end`, `x`, `y` (what to centre) and `scale` from 1 to 4 |
+| `captions` (both, optional) | replaces the shared transcript in that video only |
+| `portrait` | `null` for no short. Otherwise it also has a `topic` and `focus`. Its keeps must total 30 to 60 s, unless `"allowAnyLength": true` |
+| `portrait.focus` | areas with `start`, `end`, `x`, `y` (top left corner), `width`, `height`. Each is fully visible and clear of the app's buttons. Without one the whole screen is shown small |
+| `privacy.findings` | confidential things: `start`, `end`, `where` (`screen` or `audio`), `note`, `resolution` (`open`, `redacted`, `cut` or `accepted`) and `reason` |
+| `privacy.redactions` | areas hidden in both videos: like a focus area, plus `mode`: `box`, or `blur`, which hides less |
+| `privacy.reviewed` | set to `true` after looking through all privacy sheets and the transcript |
+
+### Approval and retries
+
+- `approve` works only for a person at a terminal, and only when the privacy review is finished and the check frames are current. It covers the exact recording, plan and captions. Any change cancels it. It prevents accidents; it cannot stop someone who deliberately forges the file.
+- A stopped `propose` or `render` continues when you run it again. Finished parts are kept.
+- Existing files are never replaced unless you add `--replace`. `propose --replace` keeps the old plan and captions as `-backup-` files.
 
 Test without a recording: `./scripts/make-sample.sh en` (or `vi`) writes a synthetic clip to `~/Documents/video-maker/raw/`. Checks: `npm test`, `npm run typecheck`.
 
@@ -61,6 +84,8 @@ Folders are one level deep: files sit directly inside, with no subfolders. Media
 ## Known limits
 
 - Zoom targets are chosen by hand or by the agent from the contact sheet. There is no click or cursor tracking.
-- Cuts come from silence only. Silent on-screen work longer than 1.2 s is proposed for cutting, so check the keep list.
+- A silent part is cut only when the picture is also still. Silent loading screens are kept and listed in the timeline, so cut those by hand.
+- The privacy sheets show a frame every 5 s and one at each visible change, at most one per second. Something shown for less time can be missed.
+- The portrait margins are conservative estimates. TikTok and YouTube publish figures for ads, not for normal posts.
 - Subtitles need review. A synthetic Vietnamese test heard "pods" as "thốt", and the term list did not fix it.
-- No webcam layer, audio loudness pass or automatic redaction yet. Check recordings for secrets before publishing.
+- No webcam layer, audio loudness pass or automatic detection of secrets yet.

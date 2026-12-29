@@ -1,7 +1,7 @@
 ---
 id: ai-tools-six-claude-features
 source: https://vt.tiktok.com/ZStr1oLag/
-file: ~/Documents/video-maker/sources/ai-tools-six-claude-features.mp4
+file: none
 pillar: ai-tools
 style: hybrid-tutorial, talking-head, screen-tutorial
 aspect: 16:9

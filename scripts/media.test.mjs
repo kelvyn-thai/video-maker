@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { approvalBlocker, approvalHash, outputState, rawFile, save, sha256, sha256File, videoName } from "./media.mjs";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "video-maker-test-"));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+const raw = path.join(dir, "raw");
+fs.mkdirSync(raw);
+fs.mkdirSync(path.join(dir, "raw-other"));
+fs.writeFileSync(path.join(raw, "demo.mp4"), "x");
+fs.writeFileSync(path.join(dir, "secret.mp4"), "x");
+fs.writeFileSync(path.join(dir, "raw-other/a.mp4"), "x");
+fs.symlinkSync("../secret.mp4", path.join(raw, "link.mp4"));
+fs.symlinkSync("..", path.join(raw, "up"));
+
+test("only files that really are inside raw/ are accepted", () => {
+  assert.equal(rawFile(dir, "demo.mp4"), fs.realpathSync(path.join(raw, "demo.mp4")));
+  for (const bad of ["../secret.mp4", "../raw-other/a.mp4", "link.mp4", "up/secret.mp4", path.join(raw, "demo.mp4"), "missing.mp4", ".", ".."]) {
+    assert.throws(() => rawFile(dir, bad), /Recordings must be files inside/, bad);
+  }
+});
+
+test("result names cannot contain a path", () => {
+  assert.equal(videoName("../../a b.mp4"), "a-b");
+  assert.equal(videoName(".."), "-");
+  assert.equal(videoName("Bài học.mov"), "Bài-học");
+});
+
+test("saving replaces a link instead of writing through it", () => {
+  const link = path.join(dir, "out.json");
+  fs.symlinkSync(path.join(dir, "secret.mp4"), link);
+  save(link, "new");
+  assert.equal(fs.readFileSync(path.join(dir, "secret.mp4"), "utf8"), "x");
+  assert.equal(fs.readFileSync(link, "utf8"), "new");
+});
+
+test("changing any approved part changes the approval hash", () => {
+  const parts = { source: "1", input: "2", edit: "3", captions: "4" };
+  for (const key of Object.keys(parts)) assert.notEqual(approvalHash({ ...parts, [key]: "x" }), approvalHash(parts));
+});
+
+test("an agent or a script cannot approve", () => {
+  const person = { isTTY: true };
+  assert.match(approvalBlocker({ CLAUDECODE: "1" }, person, person), /AI agent/);
+  assert.match(approvalBlocker({}, {}, person), /interactive terminal/);
+  assert.equal(approvalBlocker({}, person, person), null);
+});
+
+test("finished outputs are skipped and other files are never overwritten", () => {
+  const files = { mp4: path.join(dir, "o.mp4"), srt: path.join(dir, "o.srt") };
+  const record = { hash: "h", mp4: sha256("video"), srt: sha256("text") };
+  assert.equal(outputState(files, undefined, "h"), "render");
+  fs.writeFileSync(files.srt, "text");
+  assert.equal(outputState(files, record, "h"), "render"); // stopped between the two files
+  fs.writeFileSync(files.mp4, "video");
+  assert.equal(sha256File(files.mp4), record.mp4);
+  assert.equal(outputState(files, record, "h"), "skip");
+  assert.equal(outputState(files, record, "newer"), "blocked");
+  assert.equal(outputState(files, undefined, "h"), "blocked");
+  fs.writeFileSync(files.srt, "edited by hand");
+  assert.equal(outputState(files, record, "h"), "blocked");
+});

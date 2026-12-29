@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { keepsFromSilences, remapCaptions, frameAt } from "../src/timeline.js";
+import { FORMATS, SAFE, frameAt, intersectRanges, keepsFromSilences, outputFrame, remapCaptions, totalFrames } from "../src/timeline.js";
 
 test("silences are cut with padding, including at the ends", () => {
   assert.deepEqual(keepsFromSilences([[0, 2], [5, 8], [9, 10]], 10), [[1.75, 5.25], [7.75, 9.25]]);
   assert.deepEqual(keepsFromSilences([], 4), [[0, 4]]);
+});
+
+test("a silence is cut only where the picture is also still", () => {
+  assert.deepEqual(intersectRanges([[2, 10]], [[0, 4], [5, 5.5], [8, 12]], 1.2), [[2, 4], [8, 10]]);
+  assert.deepEqual(intersectRanges([[0, 6]], [], 1.2), []);
 });
 
 test("captions move to output time and cut words disappear", () => {
@@ -13,10 +18,39 @@ test("captions move to output time and cut words disappear", () => {
   assert.deepEqual(out.map((c) => [c.text, c.startMs]), [["a", 0], ["b", 1000]]);
 });
 
-test("zoom keeps the picture covering the viewport", () => {
-  const args = { source: { width: 1600, height: 1000 }, view: { width: 1080, height: 1350 }, fit: "cover" };
-  const f = frameAt({ ...args, t: 5, zooms: [{ start: 3, end: 8, x: 1, y: 0, scale: 2 }] });
-  assert.equal(f.height, 2700);
-  assert.equal(f.left, 1080 - f.width);
-  assert.equal(f.top, 0);
+test("a source moment maps to its output frame, or to nothing when it was cut", () => {
+  const keeps = [[2, 4], [10, 12]];
+  assert.equal(outputFrame([10, 12], keeps), 60 + 30);
+  assert.equal(outputFrame([5, 9], keeps), null);
+  assert.equal(outputFrame([11.99, 12], keeps), totalFrames(keeps) - 1);
+});
+
+const source = { width: 1600, height: 1000 };
+test("a landscape zoom keeps the picture covering the view", () => {
+  const f = frameAt({ source, view: { width: 1600, height: 1000 }, focus: [], t: 5, zooms: [{ start: 3, end: 8, x: 1, y: 0, scale: 2 }] });
+  assert.deepEqual(f, { width: 3200, height: 2000, left: -1600, top: 0 });
+});
+
+test("a portrait focus area is fully visible and clear of the app's buttons, wherever it is", () => {
+  const view = { width: 1080, height: 782, left: SAFE.left, right: SAFE.right };
+  for (const width of [0.1, 0.3, 0.6, 1]) for (const height of [0.1, 0.5, 1]) for (const x of [0, 0.5, 1]) for (const y of [0, 0.5, 1]) {
+    const region = { start: 0, end: 9, width, height, x: x * (1 - width), y: y * (1 - height) };
+    const f = frameAt({ source, view, zooms: [], focus: [region], t: 4 });
+    const left = f.left + region.x * f.width;
+    const top = f.top + region.y * f.height;
+    assert.ok(left >= SAFE.left - 0.01 && left + width * f.width <= FORMATS.portrait.width - SAFE.right + 0.01, JSON.stringify(region));
+    assert.ok(top >= -0.01 && top + height * f.height <= view.height + 0.01, JSON.stringify(region));
+  }
+});
+
+test("framing moves smoothly between focus areas, and a clip opens on its area", () => {
+  const view = { width: 1080, height: 782, left: 0, right: 0 };
+  const focus = [{ start: 2, end: 5, x: 0, y: 0, width: 0.5, height: 0.5 }, { start: 5, end: 8, x: 0.5, y: 0.5, width: 0.5, height: 0.5 }];
+  const at = (t, clipStart = 0) => frameAt({ source, view, zooms: [], focus, t, clipStart });
+  assert.deepEqual(at(5), at(4.99));
+  assert.notDeepEqual(at(5.3), at(5));
+  assert.deepEqual(at(5.7), at(7));
+  assert.deepEqual(at(5.1, 5.1), at(7));
+  assert.equal(at(1).width, 1080);
+  assert.deepEqual(at(9), at(1));
 });

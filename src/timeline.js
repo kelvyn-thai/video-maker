@@ -1,7 +1,23 @@
-// Pure timeline math, shared by the render and the CLI. Times are seconds.
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// Pure timeline math, shared by the render and the CLI. Times are seconds in the source unless noted.
+export const FPS = 30;
+export const FORMATS = { landscape: { width: 1920, height: 1080 }, portrait: { width: 1080, height: 1920 } };
+// Portrait pixels that TikTok and Shorts can cover with their own text and buttons. There is no official figure for
+// normal posts, so these are the larger published ad values.
+export const SAFE = { top: 288, bottom: 672, left: 48, right: 192 };
 
-/** Turn detected silences into the parts to keep. */
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const smooth = (k) => { const c = clamp(k, 0, 1); return c * c * (3 - 2 * c); };
+
+export const toFrames = (seconds) => Math.round(seconds * FPS);
+export const clipFrames = ([a, b]) => Math.max(1, toFrames(b - a));
+export const totalFrames = (keeps) => keeps.reduce((n, k) => n + clipFrames(k), 0);
+
+/** Parts of a that are also in b, at least min seconds long. */
+export function intersectRanges(a, b, min = 0) {
+  return a.flatMap(([s, e]) => b.map(([s2, e2]) => [Math.max(s, s2), Math.min(e, e2)])).filter(([s, e]) => e > s && e - s >= min);
+}
+
+/** Turn the silences to cut into the parts to keep. */
 export function keepsFromSilences(silences, duration, pad = 0.25) {
   const keeps = [];
   let at = 0;
@@ -32,22 +48,57 @@ export function remapCaptions(captions, keeps) {
   return out;
 }
 
-/** Position of the source video inside a viewport at source time t. */
-export function frameAt({ t, zooms, source, view, fit, focus = [0.5, 0.5], ramp = 0.6 }) {
-  let zoom = 1;
-  let [fx, fy] = focus;
-  for (const z of zooms) {
-    const k0 = clamp(Math.min(t - z.start, z.end - t) / ramp, 0, 1);
-    if (k0 === 0) continue;
-    const k = k0 * k0 * (3 - 2 * k0); // smoothstep
-    zoom = 1 + (z.scale - 1) * k;
-    fx += (z.x - fx) * k;
-    fy += (z.y - fy) * k;
-    break;
+/** Output frame that shows the middle of a source range, or null when the range is cut. */
+export function outputFrame([start, end], keeps) {
+  let offset = 0;
+  for (const k of keeps) {
+    const [shown] = intersectRanges([[start, end]], [k]);
+    if (shown) return offset + Math.min(clipFrames(k) - 1, toFrames((shown[0] + shown[1]) / 2 - k[0]));
+    offset += clipFrames(k);
   }
-  const base = (fit === "cover" ? Math.max : Math.min)(view.width / source.width, view.height / source.height);
-  const width = source.width * base * zoom;
-  const height = source.height * base * zoom;
-  const place = (size, room, f) => (size <= room ? (room - size) / 2 : clamp(room / 2 - f * size, room - size, 0));
-  return { width, height, left: place(width, view.width, fx), top: place(height, view.height, fy) };
+  return null;
+}
+
+/** The whole source fitted into the view, enlarged by zoom around x, y, never leaving an avoidable gap. */
+function zoomBox(source, view, { x, y, scale }) {
+  const size = Math.min(view.width / source.width, view.height / source.height) * scale;
+  const width = source.width * size;
+  const height = source.height * size;
+  const place = (length, room, f) => (length <= room ? (room - length) / 2 : clamp(room / 2 - f * length, room - length, 0));
+  return { width, height, left: place(width, view.width, x), top: place(height, view.height, y) };
+}
+
+/** The source placed so that the whole region is visible inside the view's side margins. */
+function focusBox(source, view, region) {
+  const lo = view.left ?? 0;
+  const hi = view.width - (view.right ?? 0);
+  const size = Math.min((hi - lo) / (region.width * source.width), view.height / (region.height * source.height));
+  const width = source.width * size;
+  const height = source.height * size;
+  const place = (length, room, from, span, min, max) => {
+    const centred = (min + max) / 2 - (from + span / 2) * length;
+    const covering = length <= room ? (room - length) / 2 : clamp(centred, room - length, 0);
+    return clamp(covering, min - from * length, max - (from + span) * length);
+  };
+  return {
+    width, height,
+    left: place(width, view.width, region.x, region.width, lo, hi),
+    top: place(height, view.height, region.y, region.height, 0, view.height),
+  };
+}
+
+const blend = (a, b, k) => Object.fromEntries(Object.keys(a).map((key) => [key, a[key] + (b[key] - a[key]) * k]));
+
+/** Position of the source picture inside the view at source time t, for a clip that starts at clipStart. */
+export function frameAt({ t, clipStart = 0, zooms, focus, source, view, ramp = 0.6 }) {
+  const whole = zoomBox(source, view, { x: 0.5, y: 0.5, scale: 1 });
+  const place = (region) => (region ? focusBox(source, view, region) : whole);
+  const current = focus.find((f) => t >= f.start && t < f.end);
+  const previous = focus.findLast((f) => f.end <= t && (!current || f.end >= current.start));
+  const since = current?.start ?? previous?.end ?? 0;
+  // A move that started before this clip was cut away, so the clip opens on the final position.
+  let box = since <= clipStart ? place(current) : blend(place(previous), place(current), smooth((t - since) / ramp));
+  const zoom = zooms.find((z) => t > z.start && t < z.end);
+  if (zoom) box = blend(box, zoomBox(source, view, zoom), smooth(Math.min(t - zoom.start, zoom.end - t) / ramp));
+  return box;
 }

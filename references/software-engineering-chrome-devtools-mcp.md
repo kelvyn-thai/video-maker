@@ -1,7 +1,7 @@
 ---
 id: software-engineering-chrome-devtools-mcp
 source: https://vt.tiktok.com/ZStr136vM/
-file: ~/Documents/video-maker/sources/software-engineering-chrome-devtools-mcp.mp4
+file: none
 pillar: software-engineering, ai-tools
 style: motion-explainer, screen-tutorial
 aspect: 9:16
