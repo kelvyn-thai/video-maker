@@ -1,22 +1,31 @@
-# Recordings and generated media are never committed
-recordings/
-sources/
-raw/
-results/
-output/
-renders/
-exports/
+# Recordings and generated media are never committed (any letter case)
+[rR][eE][cC][oO][rR][dD][iI][nN][gG][sS]/
+[sS][oO][uU][rR][cC][eE][sS]/
+[rR][aA][wW]/
+[rR][eE][sS][uU][lL][tT][sS]/
+[oO][uU][tT][pP][uU][tT]/
+[rR][eE][nN][dD][eE][rR][sS]/
+[eE][xX][pP][oO][rR][tT][sS]/
 *.[mM][pP]4
+*.[mM]4[vV]
 *.[mM][oO][vV]
 *.[mM][kK][vV]
 *.[aA][vV][iI]
 *.[wW][eE][bB][mM]
+*.[wW][mM][vV]
+*.[mM][pP][gG]
+*.[mM][pP][eE][gG]
+*.[mM][tT][sS]
+*.3[gG][pP]
+*.[fF][lL][vV]
 *.[wW][aA][vV]
 *.[mM][pP]3
 *.[mM]4[aA]
 *.[aA][aA][cC]
 *.[fF][lL][aA][cC]
 *.[oO][gG][gG]
+*.[oO][pP][uU][sS]
+*.[aA][iI][fF][fF]
 
 # Local skill links (no trailing slash: they are symlinks)
 .agents
