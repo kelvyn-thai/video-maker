@@ -1,0 +1,24 @@
+{
+  "name": "video-maker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "propose": "node scripts/video.mjs propose",
+    "render": "node scripts/video.mjs render",
+    "studio": "node scripts/video.mjs studio",
+    "test": "node --test scripts/timeline.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/captions": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "@remotion/media": "4.0.552",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "typescript": "7.1.2"
+  }
+}

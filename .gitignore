@@ -31,3 +31,6 @@ exports/
 node_modules/
 __pycache__/
 .venv/
+
+# Third-party skills, fetched by scripts/fetch-skills.sh (no license file upstream)
+skills/vendor/
