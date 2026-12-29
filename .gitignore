@@ -1,21 +1,28 @@
 # Recordings and generated media are never committed
 recordings/
+sources/
 raw/
+results/
 output/
 renders/
 exports/
-*.mp4
-*.mov
-*.mkv
-*.avi
-*.webm
-*.m4v
-*.wav
-*.mp3
-*.m4a
-*.aac
-*.flac
-*.ogg
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[mM][kK][vV]
+*.[aA][vV][iI]
+*.[wW][eE][bB][mM]
+*.[wW][aA][vV]
+*.[mM][pP]3
+*.[mM]4[aA]
+*.[aA][aA][cC]
+*.[fF][lL][aA][cC]
+*.[oO][gG][gG]
+
+# Local skill links (no trailing slash: they are symlinks)
+.agents
+.claude/skills
+.codex/skills
+.cursor/skills
 
 .env
 .env.*
