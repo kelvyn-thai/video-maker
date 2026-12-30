@@ -7,7 +7,7 @@ Write what Kelvyn would say to a friend. Editing and rendering belong to `skills
 
 ## Rule zero: no invented experience
 
-Every "I did", "I felt" and "I think" must come from the input or from something Kelvyn wrote. A published article counts. A plausible guess does not.
+Every experience, opinion, feeling, achievement and result in his voice must come from something Kelvyn wrote or said himself, or has confirmed. His published articles count. A plausible guess does not. Someone else's article, video or transcript in the input is source material: never turn its "I" into his. If you can't tell who wrote or said something, ask.
 
 When a detail is missing, ask. If a draft is still useful, leave a slot that says what is needed, never a made-up line:
 
@@ -23,19 +23,19 @@ Taken from Kelvyn's dev.to posts, mainly the [pnpm](https://dev.to/kelvynthai/pn
 | --- | --- | --- |
 | Opens plainly | "Hi everyone, yesterday I spent time migrating from Yarn to pnpm" | Greet, then say what you were doing. No hook trick. |
 | Starts from a real goal | "hoping for potential memory savings" | Say what you hoped would happen. |
-| Admits confusion and mistakes | "Hmm… maybe I misunderstood", "I was really wrong about the definition" | Keep the wrong turn in. It is the story. |
+| Admits confusion and mistakes | "Hmm, maybe I misunderstood", "I was really wrong about the definition" | Keep the wrong turn in. It is the story. |
 | Thinks out loud | "In my head, I was still thinking: …" | One inner question at the moment you were stuck. |
 | Asks, then answers | "Why hardlink? Because…" | Only for a question the viewer really has. |
-| Small, honest delight | "and voilà, it worked as expected" | "Voilà" at most once per video. |
+| Small, honest delight | "voilà — it worked as expected" | "Voilà" at most once per video. |
 | Practical example | "let's say you have lodash duplicated in two repositories" | "Let's say you have…" before an abstract idea. |
 | Shows evidence | screenshots, `ls -lai`, links to GitHub issues | Show the command and its real output. |
 | Short wins list | "Smaller images → faster pulls" | One cause and one effect per sentence. |
 
-Words that sound like him: "strange", "so", "but then", "wait a minute", "let's say", "in my case", "as you can see", "right?", "I spent many hours".
+Words that sound like him, from the pnpm post: "strange", "so", "but then", "wait a minute", "let's say", "in my case", "as you can see", "right?". A phrase that states a fact, such as "I spent many hours", is allowed only when it is true for this story.
 
 The pnpm post is the main source for tone. The Docker post is compact work notes: use it for how to sum up a result, not for how to talk.
 
-His spoken voice has not been checked against a recording yet. When a transcript of him talking exists, prefer it over this table and update the table.
+His spoken voice has not been checked against a recording yet. When a transcript of him talking exists, prefer it over this table. This file is public: update the table from a transcript only after he approves the exact lines to add, with private details removed.
 
 ## Speaking
 
@@ -58,7 +58,7 @@ His spoken voice has not been checked against a recording yet. When a transcript
 
 ## Shapes
 
-Pick the shape the material already has. Don't use one formula for everything, and don't repeat the last video's opening.
+Pick the shape the material already has. Don't use one formula for everything, and don't repeat the last video's opening. For the opening and pace, follow the content pillar's profile in `references/profiles.md`; it wins over the table below and over "Opens plainly" above.
 
 | Content | Natural order |
 | --- | --- |
@@ -72,7 +72,7 @@ Pick the shape the material already has. Don't use one formula for everything, a
 
 Plan about 130 words per minute until a recording shows Kelvyn's real pace.
 
-- **TikTok, Reels, Shorts** (30 to 60 s, 65 to 130 words): one point. A one-line greeting or none. First sentence says the situation.
+- **TikTok, Reels, Shorts** (30 to 60 s, 65 to 130 words): one point. A one-line greeting or none. The first line follows the pillar's opening.
 - **YouTube** (long form): as long as the material holds. Add short signposts before each demo.
 
 Demo time and pauses count toward the duration but not the words.
@@ -108,7 +108,7 @@ Facts to confirm: …
 Open questions: …
 ```
 
-Save drafts outside the repository, in `~/Documents/video-maker/`, unless asked otherwise. This repository is public.
+This repository is public. Save scripts and drafts in `~/Documents/video-maker/`, never in the repository, and never add private details to any file here.
 
 ## Examples
 
@@ -145,13 +145,13 @@ After:
 > So what did we get?
 >
 > The image got about 60% (sixty percent) smaller.
-> So it's faster to pull, and faster to deploy.
+> That should mean faster pulls and deploys.
 >
-> We also hit the cache more, so CI didn't take as long.
+> And CI builds got noticeably faster.
 >
 > And the app doesn't run as root anymore.
 
-What changed: three arrows became cause and effect. "We" stays, because the post says "our".
+What changed: three arrows became sentences. The size and CI results are what the post reports. Faster pulls and deploys are an expected benefit, so it says "should". "We" stays, because the post says "our".
 
 ### 3. Generic to personal
 
@@ -165,7 +165,7 @@ After:
 >
 > But I think frontend teams need to know Docker, pipelines, and some Kubernetes.
 
-What changed: a claim about everyone became his own position, from his post about certifications.
+What changed: a claim about everyone became his own position, from [his post about certifications](https://dev.to/kelvynthai/which-devops-certs-are-necessary-for-a-frontend-lead-5pn).
 
 ## Quality checklist
 
