@@ -88,7 +88,9 @@ export function approvalBlocker(env, stdin, stdout) {
  * the way, "blocked" when a file would be overwritten.
  */
 export function outputState(files, record, hash) {
-  if (record?.replacing === hash) return "render"; // a person already allowed this replacement, and it was interrupted
+  if (record?.replacing === hash) { // an allowed replacement was interrupted: go on if only the files it covered are there
+    return Object.keys(files).every((key) => !fs.existsSync(files[key]) || record[key] === sha256File(files[key])) ? "render" : "blocked";
+  }
   const state = (key) => (!fs.existsSync(files[key]) ? "missing" : record?.hash === hash && record[key] === sha256File(files[key]) ? "done" : "other");
   const states = Object.keys(files).map(state);
   if (states.includes("other")) return "blocked";

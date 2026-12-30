@@ -76,7 +76,8 @@ test("finished outputs are skipped and other files are never overwritten", () =>
   assert.equal(outputState(files, record, "h"), "skip");
   assert.equal(outputState(files, record, "newer"), "blocked");
   assert.equal(outputState(files, undefined, "h"), "blocked");
-  assert.equal(outputState(files, { replacing: "newer" }, "newer"), "render"); // stopped while replacing
+  assert.equal(outputState(files, { ...record, hash: undefined, replacing: "newer" }, "newer"), "render"); // stopped while replacing
+  assert.equal(outputState(files, { replacing: "newer", mp4: record.mp4 }, "newer"), "blocked"); // the other file is new
   assert.equal(outputState(files, { replacing: "newer" }, "newest"), "blocked");
   fs.writeFileSync(files.srt, "edited by hand");
   assert.equal(outputState(files, record, "h"), "blocked");

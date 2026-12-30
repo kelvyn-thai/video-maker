@@ -283,7 +283,8 @@ function render(name, { replace = false }) {
     const made = probe(partial.mp4);
     const want = { ...FORMATS[f.id], frames: totalFrames(f.keeps) };
     for (const key of ["width", "height", "frames"]) if (made[key] !== want[key]) throw new Error(`${f.id} rendered with ${key} ${made[key]} instead of ${want[key]}; the file was not delivered`);
-    save(out("renders.json"), { ...records, [f.id]: { replacing: hash } });
+    const old = Object.entries(files).filter(([, file]) => fs.existsSync(file)).map(([key, file]) => [key, sha256File(file)]);
+    save(out("renders.json"), { ...records, [f.id]: { replacing: hash, ...Object.fromEntries(old) } });
     Object.values(files).forEach(fresh); // both old files go first, so a retry never meets half a replacement
     records = { ...records, [f.id]: { hash, mp4: sha256File(partial.mp4), srt: sha256File(partial.srt) } };
     save(out("renders.json"), records); // before the renames, so a retry recognises its own files
