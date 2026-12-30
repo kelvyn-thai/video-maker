@@ -47,7 +47,12 @@ export function fresh(file) {
 
 /** Let one command at a time work on a video. Returns the lock file; a lock left by a dead process is taken over. */
 export function lock(file) {
-  const take = () => { fs.writeFileSync(file, String(process.pid), { flag: "wx" }); return file; }; // fails if it exists
+  const mine = `${file}-${process.pid}`;
+  const take = () => { // a link appears in one step with its content, and fails if the lock exists
+    fs.writeFileSync(fresh(mine), String(process.pid));
+    try { fs.linkSync(mine, file); } finally { fresh(mine); }
+    return file;
+  };
   try { return take(); } catch (e) { if (e.code !== "EEXIST") throw e; }
   const owner = Number(fs.readFileSync(file, "utf8"));
   let running = false;
@@ -83,6 +88,7 @@ export function approvalBlocker(env, stdin, stdout) {
  * the way, "blocked" when a file would be overwritten.
  */
 export function outputState(files, record, hash) {
+  if (record?.replacing === hash) return "render"; // a person already allowed this replacement, and it was interrupted
   const state = (key) => (!fs.existsSync(files[key]) ? "missing" : record?.hash === hash && record[key] === sha256File(files[key]) ? "done" : "other");
   const states = Object.keys(files).map(state);
   if (states.includes("other")) return "blocked";
