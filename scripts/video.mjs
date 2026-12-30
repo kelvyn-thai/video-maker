@@ -24,8 +24,8 @@ const LANGUAGES = { en: "eng.txt", vi: "vi.txt" }; // names whisper tends to mis
 const library = path.resolve(process.env.VIDEO_MAKER_MEDIA ?? path.join(os.homedir(), "Documents/video-maker"));
 const results = path.join(library, "results"); // stays flat
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "video-maker-"));
-const partials = []; // half-written results, removed however this run ends
-process.on("exit", () => [work, ...partials].forEach((f) => fs.rmSync(f, { recursive: true, force: true })));
+const partials = []; // the lock and half-written results, removed however this run ends, the lock last
+process.on("exit", () => [work, ...partials.toReversed()].forEach((f) => fs.rmSync(f, { recursive: true, force: true })));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1)); // so that the cleanup above runs
 
 function run(cmd, args, stdio = ["ignore", "pipe", "pipe"]) {
@@ -148,7 +148,7 @@ function propose(target, { lang = "en", replace = false }) {
   console.log("4/4 Making the review sheets");
   const stamp = "drawtext=text='%{pts\\:hms}':x=8:y=8:fontsize=24:fontcolor=white:box=1:boxcolor=black";
   ffmpeg("-i", input, "-vf", `fps=1/${Math.max(1, duration / 12)},scale=640:-2,${stamp},tile=3x4`, "-frames:v", "1", fresh(out("contact.jpg")));
-  const sheets = () => fs.readdirSync(results).filter((f) => f.startsWith(`${name}-privacy-`) && f.endsWith(".jpg"));
+  const sheets = () => fs.readdirSync(results).filter((f) => f.startsWith(`${name}-privacy-`) && /^\d+\.jpg$/.test(f.slice(`${name}-privacy-`.length)));
   for (const f of sheets()) fs.rmSync(path.join(results, f));
   // A frame every 5 s, and one whenever the screen changes (at most one per second).
   ffmpeg("-i", out("input.mp4"), "-vf", `select='isnan(prev_selected_t)+gte(t-prev_selected_t,5)+gt(scene,0.01)*gte(t-prev_selected_t,1)',scale=1280:-2,${stamp},tile=2x3`,
@@ -193,9 +193,10 @@ function load(name) {
   const { plan, captions } = parsePlan(edit.value, transcript.value, probe(input));
   if (sha256File(rawFile(library, plan.source.file)) !== plan.source.sha256) throw new Error(`${plan.source.file} is not the recording this plan was made from`);
   const working = sha256File(input);
-  if (readJson(out("job.json"))?.input !== working) throw new Error(`${out("input.mp4")} is not the working copy that propose made. Run propose again with --replace`);
+  const job = readJson(out("job.json"));
+  if (job?.input !== working || job.source !== plan.source.sha256) throw new Error(`${out("input.mp4")} is not the working copy that propose made. Run propose again with --replace`);
   const hash = approvalHash({ source: plan.source.sha256, input: working, edit: edit.hash, captions: transcript.hash,
-    template: ["index.tsx", "timeline.js", "profiles.js"].map((f) => sha256File(path.join(root, "src", f))).join() });
+    template: fs.readdirSync(path.join(root, "src")).sort().map((f) => sha256File(path.join(root, "src", f))).join() });
   const formats = Object.keys(FORMATS).filter((id) => plan[id]).map((id) => {
     const { keeps, zooms, highlights, steps, focus = [] } = plan[id];
     const props = path.join(work, `${id}.json`);
@@ -214,6 +215,8 @@ function load(name) {
   return { name, out, plan, captions, hash, formats, remotion };
 }
 
+const sheetHashes = (out, formats) => formats.map((f) => out(`check-${f.id}.jpg`)).map((f) => (fs.existsSync(f) ? sha256File(f) : "missing")).join();
+
 function check(name) {
   const { out, plan, captions, hash, formats, remotion } = load(name);
   fs.rmSync(out("check.json"), { force: true }); // an interrupted check does not count
@@ -229,7 +232,7 @@ function check(name) {
     const columns = Math.min(frames.length, f.id === "portrait" ? 4 : 2);
     ffmpeg("-i", path.join(work, `${f.id}-%03d.png`), "-vf", `scale=${f.id === "portrait" ? 540 : 960}:-2,tile=${columns}x${Math.ceil(frames.length / columns)}:padding=12:color=gray`, "-frames:v", "1", "-q:v", "2", fresh(out(`check-${f.id}.jpg`)));
   }
-  save(out("check.json"), { hash });
+  save(out("check.json"), { hash, sheets: sheetHashes(out, formats) });
   const open = openPrivacyIssues(plan);
   console.log(`The plan is valid. Look at ${formats.map((f) => out(`check-${f.id}.jpg`)).join(" and ")}`);
   if (!plan.portrait) console.log("Note: no portrait short is planned, so only the landscape video will be made.");
@@ -243,7 +246,8 @@ async function approve(name) {
   const { out, plan, hash, formats } = load(name);
   const open = openPrivacyIssues(plan);
   if (open.length) throw new Error(`the privacy review is not finished:\n${open.map((s) => `  - ${s}`).join("\n")}`);
-  if (readJson(out("check.json"))?.hash !== hash) throw new Error("the plan changed since its last check. Run check again and look at the new frames");
+  const checked = readJson(out("check.json"));
+  if (checked?.hash !== hash || checked.sheets !== sheetHashes(out, formats)) throw new Error("the plan or its check frames changed since the last check. Run check again and look at the new frames");
   console.log(`${describePlan(name, plan)}\nFrames: ${formats.map((f) => out(`check-${f.id}.jpg`)).join("\n        ")}\nNarration: ${out("review.md")}\n`);
   const phrase = `approve ${hash.slice(0, 8)}`;
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
@@ -279,9 +283,9 @@ function render(name, { replace = false }) {
     const made = probe(partial.mp4);
     const want = { ...FORMATS[f.id], frames: totalFrames(f.keeps) };
     for (const key of ["width", "height", "frames"]) if (made[key] !== want[key]) throw new Error(`${f.id} rendered with ${key} ${made[key]} instead of ${want[key]}; the file was not delivered`);
+    Object.values(files).forEach(fresh); // both old files go first, so a retry never meets half a replacement
     records = { ...records, [f.id]: { hash, mp4: sha256File(partial.mp4), srt: sha256File(partial.srt) } };
     save(out("renders.json"), records); // before the renames, so a retry recognises its own files
-    Object.values(files).forEach(fresh); // both old files go first, so a retry never meets half a replacement
     for (const key of ["srt", "mp4"]) fs.renameSync(partial[key], files[key]);
     console.log(`${f.id}: ${files.mp4}`);
   }

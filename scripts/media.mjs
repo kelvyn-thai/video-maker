@@ -47,12 +47,14 @@ export function fresh(file) {
 
 /** Let one command at a time work on a video. Returns the lock file; a lock left by a dead process is taken over. */
 export function lock(file) {
-  const owner = Number(fs.existsSync(file) && fs.readFileSync(file, "utf8"));
+  const take = () => { fs.writeFileSync(file, String(process.pid), { flag: "wx" }); return file; }; // fails if it exists
+  try { return take(); } catch (e) { if (e.code !== "EEXIST") throw e; }
+  const owner = Number(fs.readFileSync(file, "utf8"));
   let running = false;
   try { running = owner > 0 && process.kill(owner, 0); } catch (e) { running = e.code === "EPERM"; }
   if (running) throw new Error(`another command (process ${owner}) is working on this video. Wait for it to finish`);
-  fs.writeFileSync(fresh(file), String(process.pid), { flag: "wx" });
-  return file;
+  fresh(file);
+  return take();
 }
 
 /** One hash over the recording, the working copy, the exact edit plan and captions, and the template that draws them. */
