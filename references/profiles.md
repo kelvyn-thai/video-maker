@@ -33,4 +33,4 @@ These are starting points, written for this channel and not copied from one crea
 | Life at 30 | a moment or a question | slow, pauses kept | own footage and photos, natural light, few effects | small, full sentences | protect other people's privacy |
 | Career Development | a mistake or a decision | medium | speaker large, keyword titles, documents only when needed | keywords only in 16:9, full in 9:16 | no employer or colleague details |
 
-Zooms, portrait focus areas, hidden areas and captions are in the video template. Step headers, highlight boxes, key caps, charts and the speaker card are not in the video template yet.
+The video template has zooms, portrait focus areas, hidden areas, captions, highlight boxes and step headers, in the AI Tools & Automation look (`src/profiles.js`). Key caps, charts and the speaker card are not there yet, and the other four profiles are written guidance only.

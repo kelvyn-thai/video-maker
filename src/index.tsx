@@ -76,7 +76,7 @@ const Captions = ({ captions, format, profile }: { captions: Caption[]; format: 
     <div style={{ position: "absolute", textAlign: "center",
       ...(format === "portrait" ? { left: SAFE.right, right: SAFE.right, bottom: SAFE.bottom } : { left: 60, right: 60, bottom: 50 }) }}>
       <span style={{ font: `700 ${size}px/1.35 ${FONT}`, color: "white",
-        background: "rgba(0,0,0,0.75)", padding: "4px 14px", borderRadius: 10, whiteSpace: "pre-wrap",
+        background: "rgba(0,0,0,0.75)", padding: "4px 14px", borderRadius: 10, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
         boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
         {page.words.map((w, i) => (
           <span key={i} style={{ color: ms >= w.startMs && ms < w.endMs ? profile.accent : undefined }}>{i ? " " : ""}{w.text.trim()}</span>

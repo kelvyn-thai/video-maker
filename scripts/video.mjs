@@ -15,7 +15,7 @@ import { PROFILES } from "../src/profiles.js";
 import { captionPages, FORMATS, FPS, intersectRanges, keepsFromSilences, outputFrame, remapCaptions, timeWords, totalFrames } from "../src/timeline.js";
 import { describePlan, openPrivacyIssues, parsePlan } from "../src/plan.js";
 import { doctor } from "./doctor.mjs";
-import { approvalBlocker, approvalHash, audioNotes, outputState, rawFile, readJson, save, sha256, sha256File, videoName } from "./media.mjs";
+import { approvalBlocker, approvalHash, audioNotes, fresh, lock, outputState, rawFile, readJson, save, sha256, sha256File, videoName } from "./media.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const FFMPEG = process.env.FFMPEG_DIR ?? "/opt/homebrew/opt/ffmpeg-full/bin";
@@ -102,6 +102,7 @@ function propose(target, { lang = "en", replace = false }) {
   const name = videoName(target);
   const out = (file) => path.join(results, `${name}-${file}`);
   fs.mkdirSync(results, { recursive: true });
+  partials.push(lock(out("lock")));
   const source = sha256File(input);
   let job = readJson(out("job.json"));
   const sameJob = job?.source === source && job.lang === lang;
@@ -117,7 +118,7 @@ function propose(target, { lang = "en", replace = false }) {
   // Constant 30 fps H.264 working copy (screen recorders write variable frame rate).
   if (!job.input || !fs.existsSync(out("input.mp4")) || sha256File(out("input.mp4")) !== job.input) {
     console.log("1/4 Making the working copy");
-    partials.push(out("input.partial.mp4"));
+    partials.push(fresh(out("input.partial.mp4")));
     ffmpeg("-i", input, "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264",
       "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out("input.partial.mp4"));
     save(out("job.json"), job = { ...job, input: sha256File(out("input.partial.mp4")) });
@@ -146,7 +147,7 @@ function propose(target, { lang = "en", replace = false }) {
 
   console.log("4/4 Making the review sheets");
   const stamp = "drawtext=text='%{pts\\:hms}':x=8:y=8:fontsize=24:fontcolor=white:box=1:boxcolor=black";
-  ffmpeg("-i", input, "-vf", `fps=1/${Math.max(1, duration / 12)},scale=640:-2,${stamp},tile=3x4`, "-frames:v", "1", out("contact.jpg"));
+  ffmpeg("-i", input, "-vf", `fps=1/${Math.max(1, duration / 12)},scale=640:-2,${stamp},tile=3x4`, "-frames:v", "1", fresh(out("contact.jpg")));
   const sheets = () => fs.readdirSync(results).filter((f) => f.startsWith(`${name}-privacy-`) && f.endsWith(".jpg"));
   for (const f of sheets()) fs.rmSync(path.join(results, f));
   // A frame every 5 s, and one whenever the screen changes (at most one per second).
@@ -177,6 +178,7 @@ function load(name) {
   if (name !== videoName(name)) throw new Error(`"${name}" is not a video name. Use the recording's name without its extension`);
   const out = (file) => path.join(results, `${name}-${file}`);
   for (const f of ["edit.json", "captions.json", "input.mp4"]) if (!fs.existsSync(out(f))) throw new Error(`${out(f)} is missing. Run propose first`);
+  partials.push(lock(out("lock")));
   const parse = (file) => {
     const text = fs.readFileSync(out(file), "utf8");
     try { return { value: JSON.parse(text), hash: sha256(text) }; } catch (e) { throw new Error(`${out(file)} is not valid JSON: ${e.message}`); }
@@ -190,7 +192,9 @@ function load(name) {
   fs.copyFileSync(out("input.mp4"), input, fs.constants.COPYFILE_FICLONE);
   const { plan, captions } = parsePlan(edit.value, transcript.value, probe(input));
   if (sha256File(rawFile(library, plan.source.file)) !== plan.source.sha256) throw new Error(`${plan.source.file} is not the recording this plan was made from`);
-  const hash = approvalHash({ source: plan.source.sha256, input: sha256File(input), edit: edit.hash, captions: transcript.hash,
+  const working = sha256File(input);
+  if (readJson(out("job.json"))?.input !== working) throw new Error(`${out("input.mp4")} is not the working copy that propose made. Run propose again with --replace`);
+  const hash = approvalHash({ source: plan.source.sha256, input: working, edit: edit.hash, captions: transcript.hash,
     template: ["index.tsx", "timeline.js", "profiles.js"].map((f) => sha256File(path.join(root, "src", f))).join() });
   const formats = Object.keys(FORMATS).filter((id) => plan[id]).map((id) => {
     const { keeps, zooms, highlights, steps, focus = [] } = plan[id];
@@ -223,7 +227,7 @@ function check(name) {
     console.log(`${f.id}: making ${frames.length} still frames`);
     frames.forEach((n, i) => remotion("still", f, path.join(work, `${f.id}-${String(i).padStart(3, "0")}.png`), `--frame=${n}`));
     const columns = Math.min(frames.length, f.id === "portrait" ? 4 : 2);
-    ffmpeg("-i", path.join(work, `${f.id}-%03d.png`), "-vf", `scale=${f.id === "portrait" ? 540 : 960}:-2,tile=${columns}x${Math.ceil(frames.length / columns)}:padding=12:color=gray`, "-frames:v", "1", "-q:v", "2", out(`check-${f.id}.jpg`));
+    ffmpeg("-i", path.join(work, `${f.id}-%03d.png`), "-vf", `scale=${f.id === "portrait" ? 540 : 960}:-2,tile=${columns}x${Math.ceil(frames.length / columns)}:padding=12:color=gray`, "-frames:v", "1", "-q:v", "2", fresh(out(`check-${f.id}.jpg`)));
   }
   save(out("check.json"), { hash });
   const open = openPrivacyIssues(plan);
@@ -265,7 +269,7 @@ function render(name, { replace = false }) {
   for (const { f, files, state } of jobs) {
     if (state === "skip") { console.log(`${f.id}: already finished`); continue; }
     const partial = { mp4: out(`${f.id}.partial.mp4`), srt: out(`${f.id}.partial.srt`), raw: out(`${f.id}.raw.partial.mp4`) };
-    partials.push(...Object.values(partial));
+    partials.push(...Object.values(partial).map(fresh));
     save(partial.srt, serializeSrt({
       lines: captionPages(remapCaptions(f.captions, f.keeps), PROFILES[plan.profile].captions[f.id].maxChars).map((p) => [{ text: p.text, startMs: p.startMs, endMs: p.endMs, timestampMs: null, confidence: null }]),
     }));
@@ -277,6 +281,7 @@ function render(name, { replace = false }) {
     for (const key of ["width", "height", "frames"]) if (made[key] !== want[key]) throw new Error(`${f.id} rendered with ${key} ${made[key]} instead of ${want[key]}; the file was not delivered`);
     records = { ...records, [f.id]: { hash, mp4: sha256File(partial.mp4), srt: sha256File(partial.srt) } };
     save(out("renders.json"), records); // before the renames, so a retry recognises its own files
+    Object.values(files).forEach(fresh); // both old files go first, so a retry never meets half a replacement
     for (const key of ["srt", "mp4"]) fs.renameSync(partial[key], files[key]);
     console.log(`${f.id}: ${files.mp4}`);
   }

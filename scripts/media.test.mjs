@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { approvalBlocker, approvalHash, audioNotes, outputState, rawFile, save, sha256, sha256File, videoName } from "./media.mjs";
+import { approvalBlocker, approvalHash, audioNotes, fresh, lock, outputState, rawFile, save, sha256, sha256File, videoName } from "./media.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "video-maker-test-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -35,6 +35,22 @@ test("saving replaces a link instead of writing through it", () => {
   save(link, "new");
   assert.equal(fs.readFileSync(path.join(dir, "secret.mp4"), "utf8"), "x");
   assert.equal(fs.readFileSync(link, "utf8"), "new");
+});
+
+test("a tool cannot write through a link left at an output path", () => {
+  const link = path.join(dir, "tool.mp4");
+  fs.symlinkSync(path.join(raw, "demo.mp4"), link);
+  fs.writeFileSync(fresh(link), "new");
+  assert.equal(fs.readFileSync(path.join(raw, "demo.mp4"), "utf8"), "x");
+});
+
+test("two commands cannot work on one video, and a dead one does not block", () => {
+  const file = path.join(dir, "v-lock");
+  lock(file);
+  assert.throws(() => lock(file), /another command/);
+  fs.writeFileSync(file, "999999");
+  lock(file);
+  assert.equal(fs.readFileSync(file, "utf8"), String(process.pid));
 });
 
 test("changing any approved part changes the approval hash", () => {

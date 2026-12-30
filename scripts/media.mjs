@@ -39,6 +39,22 @@ export function save(file, value) {
   fs.renameSync(partial, file);
 }
 
+/** Remove whatever is at an output path, so that a tool writing there cannot write through a link. */
+export function fresh(file) {
+  fs.rmSync(file, { force: true });
+  return file;
+}
+
+/** Let one command at a time work on a video. Returns the lock file; a lock left by a dead process is taken over. */
+export function lock(file) {
+  const owner = Number(fs.existsSync(file) && fs.readFileSync(file, "utf8"));
+  let running = false;
+  try { running = owner > 0 && process.kill(owner, 0); } catch (e) { running = e.code === "EPERM"; }
+  if (running) throw new Error(`another command (process ${owner}) is working on this video. Wait for it to finish`);
+  fs.writeFileSync(fresh(file), String(process.pid), { flag: "wx" });
+  return file;
+}
+
 /** One hash over the recording, the working copy, the exact edit plan and captions, and the template that draws them. */
 export const approvalHash = ({ source, input, edit, captions, template }) => sha256(JSON.stringify([source, input, edit, captions, template]));
 

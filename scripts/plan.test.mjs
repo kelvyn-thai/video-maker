@@ -33,6 +33,7 @@ test("bad timelines are rejected with the field name", () => {
   rejects((p) => { p.landscape.keeps = [[1, 1.01]]; }, /at least one frame/);
   rejects((p) => { p.landscape.keeps = [[0, 5], [4, 9]]; }, /landscape\.keeps\[1\]: overlaps/);
   rejects((p) => { p.landscape.keeps = [[0, 500]]; }, /recording is 120\.00s long/);
+  rejects((p) => { p.landscape.keeps = [[0, 120 + 1 / 30]]; }, /recording is/);
   rejects((p) => { p.landscape.keeps = [[-1, 5]]; }, /landscape\.keeps\[0\]\[0\]/);
   rejects((p) => { p.landscape.keeps = [["0", 5]]; }, /landscape\.keeps\[0\]\[0\]/);
   rejects((p) => { p.landscape.keeps = [[0, null]]; }, /landscape\.keeps\[0\]\[1\]/);
@@ -81,6 +82,7 @@ test("a finding must really be resolved", () => {
   rejects((p) => { p.privacy.redactions = []; }, /findings\[0\]: marked as redacted, but no redaction/);
   rejects((p) => { p.privacy.redactions[0].end = 11; }, /no redaction covers/);
   rejects((p) => { p.privacy.findings[0].resolution = "cut"; }, /marked as cut, but 10s to 12s/);
+  rejects((p) => { p.portrait = null; p.privacy.findings[0] = { ...p.privacy.findings[0], start: 20, end: 30.04, resolution: "cut" }; p.landscape.keeps[1][0] = 30.04; }, /marked as cut, but 30\.03s/);
   rejects((p) => { p.privacy.findings[0].resolution = "accepted"; }, /needs a written "reason"/);
   rejects((p) => { p.privacy.findings[0].where = "audio"; }, /cut speech instead/);
   const plan = good();

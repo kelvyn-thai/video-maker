@@ -1,7 +1,7 @@
 // The edit plan: its shape, its rules, and a readable summary. Nothing renders unless parsePlan accepts it.
 import { z } from "zod";
 import { PROFILES } from "./profiles.js";
-import { FPS, intersectRanges, toFrames } from "./timeline.js";
+import { FPS, intersectRanges, toFrames, totalFrames } from "./timeline.js";
 
 const seconds = z.number().min(0);
 const part = z.number().min(0).max(1);
@@ -52,7 +52,7 @@ export function parsePlan(value, transcript, actual) {
   const ranges = (list, path, overlapAllowed = false) => list.forEach(([start, end], i) => {
     const at = `${path}[${i}]`;
     if (toFrames(end) <= toFrames(start)) problems.push(`${at}: must end at least one frame after it starts`);
-    if (end > limit) problems.push(`${at}: ends at ${end}s but the recording is ${actual.duration.toFixed(2)}s long`);
+    if (toFrames(end) > toFrames(actual.duration)) problems.push(`${at}: ends at ${end}s but the recording is ${actual.duration.toFixed(2)}s long`);
     if (!overlapAllowed && i && start < list[i - 1][1]) problems.push(`${at}: overlaps or comes before the previous one`);
   });
   const timed = (list) => list.map((r) => [r.start, r.end]);
@@ -90,7 +90,7 @@ export function parsePlan(value, transcript, actual) {
       const inside = (f) => h.x >= f.x - 0.001 && h.y >= f.y - 0.001 && h.x + h.width <= f.x + f.width + 0.001 && h.y + h.height <= f.y + f.height + 0.001;
       if (plan.portrait.focus.some((f) => h.start < f.end && f.start < h.end && !inside(f))) problems.push(`portrait.highlights[${i}]: is partly outside the focus area shown at that time`);
     });
-    const length = plan.portrait.keeps.reduce((n, [a, b]) => n + b - a, 0);
+    const length = totalFrames(plan.portrait.keeps) / FPS;
     if (!plan.portrait.allowAnyLength && (length < 30 || length > 60)) {
       problems.push(`portrait.keeps: the short is ${length.toFixed(1)}s, not 30 to 60s; change the keeps or set "allowAnyLength": true`);
     }
@@ -101,7 +101,9 @@ export function parsePlan(value, transcript, actual) {
   ranges(timed(findings), "privacy.findings", true);
   findings.forEach((f, i) => {
     const at = `privacy.findings[${i}]`;
-    const kept = formats.flatMap((x) => intersectRanges([[f.start, f.end]], x.keeps));
+    // In whole frames, because a cut is rounded to the nearest one.
+    const hidden = [Math.floor(f.start * FPS), Math.ceil(f.end * FPS)];
+    const kept = formats.flatMap((x) => intersectRanges([hidden], x.keeps.map((k) => k.map(toFrames)))).map((k) => k.map((n) => +(n / FPS).toFixed(2)));
     if (f.resolution === "cut" && kept.length) problems.push(`${at}: marked as cut, but ${kept[0][0]}s to ${kept[0][1]}s is still in a video`);
     if (f.resolution === "accepted" && !f.reason) problems.push(`${at}: accepting it needs a written "reason"`);
     if (f.resolution === "redacted" && f.where === "audio") problems.push(`${at}: a redaction hides only the picture; cut speech instead`);
