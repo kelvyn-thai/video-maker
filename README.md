@@ -4,11 +4,11 @@ A local-first, AI-assisted workflow that turns raw screen recordings into polish
 
 ## Status
 
-**Proof of concept.** A synthetic screen recording renders to 16:9 and 9:16 with subtitles. Not yet tried on a real recording.
+**Working prototype.** A synthetic screen recording becomes a 16:9 video and a separately edited 9:16 short, both with subtitles. Not yet tried on a real recording.
 
 ## Workflow
 
-You record the demonstration. AI proposes the edit (cuts, zooms, highlights, captions), you approve the plan, and the workflow renders it. Nothing is published automatically.
+You record the demonstration. AI proposes the edit (cuts, zooms, highlight boxes, step headers, captions, and areas to hide), you approve that exact plan in a terminal, and the workflow renders it. Changing the plan cancels the approval. Nothing is published automatically.
 
 ## Outputs
 
@@ -17,7 +17,7 @@ You record the demonstration. AI proposes the edit (cuts, zooms, highlights, cap
 
 ## Setup and usage
 
-See [docs/setup.md](docs/setup.md).
+See [docs/setup.md](docs/setup.md). `npm run doctor` checks the installation. AI agents start at [AGENTS.md](AGENTS.md).
 
 ## Reference library
 

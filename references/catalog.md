@@ -8,9 +8,9 @@ Styles: `screen-tutorial`, `motion-explainer`, `talking-head`, `storytelling`, `
 
 | Note | Pillar | Style | Format | Topic | Source | Local file |
 |---|---|---|---|---|---|---|
-| [ai-tools-six-claude-features](ai-tools-six-claude-features.md) | ai-tools | hybrid-tutorial, talking-head, screen-tutorial | 16:9, 20:06 | Six new product features | [TikTok](https://vt.tiktok.com/ZStr1oLag/) | `~/Documents/video-maker/sources/ai-tools-six-claude-features.mp4` |
-| [software-engineering-chrome-devtools-mcp](software-engineering-chrome-devtools-mcp.md) | software-engineering, ai-tools | motion-explainer, screen-tutorial | 9:16, 1:37 | What a browser debugging tool adds for AI agents | [TikTok](https://vt.tiktok.com/ZStr136vM/) | `~/Documents/video-maker/sources/software-engineering-chrome-devtools-mcp.mp4` |
-| [ai-tools-edit-video-with-claude-code](ai-tools-edit-video-with-claude-code.md) | ai-tools | motion-explainer | 9:16, 1:08 | Four steps to edit video with an AI agent | [TikTok](https://vt.tiktok.com/ZStr1fC9m/) | `~/Documents/video-maker/sources/ai-tools-edit-video-with-claude-code.mp4` |
+| [ai-tools-six-claude-features](ai-tools-six-claude-features.md) | ai-tools | hybrid-tutorial, talking-head, screen-tutorial | 16:9, 20:06 | Six new product features | [TikTok](https://vt.tiktok.com/ZStr1oLag/) | none |
+| [software-engineering-chrome-devtools-mcp](software-engineering-chrome-devtools-mcp.md) | software-engineering, ai-tools | motion-explainer, screen-tutorial | 9:16, 1:37 | What a browser debugging tool adds for AI agents | [TikTok](https://vt.tiktok.com/ZStr136vM/) | none |
+| [ai-tools-edit-video-with-claude-code](ai-tools-edit-video-with-claude-code.md) | ai-tools | motion-explainer | 9:16, 1:08 | Four steps to edit video with an AI agent | [TikTok](https://vt.tiktok.com/ZStr1fC9m/) | none |
 
 ## Placeholders
 
@@ -25,4 +25,4 @@ No video and no analysis yet. Each row is replaced when a real reference arrives
 | career-foo | career | to classify | to add |
 | career-bar | career | to classify | to add |
 
-Local files stay on this machine and are never committed.
+No reference video is stored on this machine: the links and notes are the library. A video is downloaded only with permission, and never committed.

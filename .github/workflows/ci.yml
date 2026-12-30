@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    # Remotion needs glibc 2.35 or newer.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
+    env:
+      FFMPEG_DIR: /usr/bin
+      VIDEO_MAKER_MEDIA: ${{ github.workspace }}/../media
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: for f in scripts/*.sh; do sh -n "$f"; done
+      # Draws still frames of both formats with the real template. A full video is never rendered here: only a person can approve one.
+      - name: Draw both formats from a synthetic recording
+        run: |
+          mkdir -p "$VIDEO_MAKER_MEDIA/raw"
+          ffmpeg -v error -f lavfi -i testsrc=s=1280x800:r=30:d=4 -c:v libx264 -pix_fmt yuv420p "$VIDEO_MAKER_MEDIA/raw/ci.mp4"
+          node scripts/video.mjs propose ci.mp4
+          node -e '
+            const file = process.argv[1], plan = JSON.parse(fs.readFileSync(file));
+            plan.portrait = { topic: "CI", allowAnyLength: true, keeps: [[1, 3]], zooms: [], focus: [{ start: 1, end: 3, x: 0, y: 0, width: 0.5, height: 0.5 }] };
+            plan.privacy.redactions = [{ start: 0, end: 4, x: 0.1, y: 0.1, width: 0.2, height: 0.2, mode: "blur" }];
+            fs.writeFileSync(file, JSON.stringify(plan));' "$VIDEO_MAKER_MEDIA/results/ci-edit.json"
+          node scripts/video.mjs check ci
+          test -s "$VIDEO_MAKER_MEDIA/results/ci-check-landscape.jpg" && test -s "$VIDEO_MAKER_MEDIA/results/ci-check-portrait.jpg"
