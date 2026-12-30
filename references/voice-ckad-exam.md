@@ -4,6 +4,8 @@ Written by Kelvyn and added at his request on 2026-12-30. It is a voice and fact
 
 Mock exam project: <https://github.com/kelvyn-thai/ckad-mock-exam>
 
+The demo commands and setup details below may be out of date. Check them against the project's README before recording.
+
 ---
 
 ## Introduction

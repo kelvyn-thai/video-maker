@@ -7,7 +7,7 @@ Write what Kelvyn would say to a friend. Editing and rendering belong to `skills
 
 ## Rule zero: no invented experience
 
-Every experience, opinion, feeling, achievement and result in his voice must come from something Kelvyn wrote or said himself, or has confirmed. His published articles count. A plausible guess does not. Someone else's article, video or transcript in the input is source material: never turn its "I" into his. If you can't tell who wrote or said something, ask.
+Every experience, opinion, feeling, achievement and result in his voice must come from something Kelvyn wrote or said himself, or has confirmed. His published articles count. Use a personal story only for its own topic: a CKAD memory doesn't belong in an unrelated script. A plausible guess does not. Someone else's article, video or transcript in the input is source material: never turn its "I" into his. If you can't tell who wrote or said something, ask.
 
 When a detail is missing, ask. If a draft is still useful, leave a slot that says what is needed, never a made-up line:
 
@@ -117,7 +117,7 @@ Facts to confirm: …
 Open questions: …
 ```
 
-This repository is public. Save scripts and drafts in `~/Documents/video-maker/`, never in the repository, and never add private details to any file here.
+This repository is public. Save scripts and drafts in `~/Documents/video-maker/`, never in the repository; the one exception is a sample in `references/` that Kelvyn asked to include. Never add private details to any file here.
 
 ## Examples
 
