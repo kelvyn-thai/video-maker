@@ -1,5 +1,6 @@
 // The edit plan: its shape, its rules, and a readable summary. Nothing renders unless parsePlan accepts it.
 import { z } from "zod";
+import { PROFILES } from "./profiles.js";
 import { FPS, intersectRanges, toFrames } from "./timeline.js";
 
 const seconds = z.number().min(0);
@@ -13,10 +14,13 @@ const captions = z.array(z.object({
 const format = {
   keeps: z.array(z.tuple([seconds, seconds])).min(1, "nothing to keep: the timeline is empty"),
   zooms: z.array(z.strictObject({ start: seconds, end: seconds, x: part, y: part, scale: z.number().min(1).max(4) })),
+  highlights: z.array(z.strictObject(area)).default([]),
+  steps: z.array(z.strictObject({ start: seconds, end: seconds, title: words.max(40) })).default([]),
   captions: captions.optional(), // replaces the shared transcript in this format only
 };
 const schema = z.strictObject({
   version: z.literal(2, "this plan was made by an older version; run propose again with --replace"),
+  profile: z.enum(Object.keys(PROFILES)).default("ai-tools"),
   source: z.strictObject({ file: words, sha256: z.string().regex(/^[0-9a-f]{64}$/), width: z.number().int().positive(), height: z.number().int().positive(), duration: z.number().positive() }),
   privacy: z.strictObject({
     reviewed: z.boolean(),
@@ -71,6 +75,9 @@ export function parsePlan(value, transcript, actual) {
   for (const f of formats) {
     ranges(f.keeps, `${f.id}.keeps`);
     ranges(timed(f.zooms), `${f.id}.zooms`);
+    ranges(timed(f.highlights), `${f.id}.highlights`);
+    regions(f.highlights, `${f.id}.highlights`, 0.005);
+    ranges(timed(f.steps), `${f.id}.steps`);
     if (f.captions) spoken(f.captions, `${f.id}.captions`);
   }
   if (plan.portrait) {
@@ -79,6 +86,10 @@ export function parsePlan(value, transcript, actual) {
     for (const [at] of intersectRanges(timed(plan.portrait.zooms), timed(plan.portrait.focus))) {
       problems.push(`portrait.zooms: a zoom runs during a focus area at ${at}s and would hide it; use one or the other`);
     }
+    plan.portrait.highlights.forEach((h, i) => {
+      const inside = (f) => h.x >= f.x - 0.001 && h.y >= f.y - 0.001 && h.x + h.width <= f.x + f.width + 0.001 && h.y + h.height <= f.y + f.height + 0.001;
+      if (plan.portrait.focus.some((f) => h.start < f.end && f.start < h.end && !inside(f))) problems.push(`portrait.highlights[${i}]: is partly outside the focus area shown at that time`);
+    });
     const length = plan.portrait.keeps.reduce((n, [a, b]) => n + b - a, 0);
     if (!plan.portrait.allowAnyLength && (length < 30 || length > 60)) {
       problems.push(`portrait.keeps: the short is ${length.toFixed(1)}s, not 30 to 60s; change the keeps or set "allowAnyLength": true`);
@@ -124,10 +135,12 @@ export function describePlan(name, plan) {
     }
     return `## ${title}: ${length.toFixed(1)}s\n\n### Keep\n${list(f.keeps.map(([a, b]) => span(a, b)), "Nothing.")}\n\n### Cut\n${list(cuts, "Nothing.")}\n\n`
       + (f.focus ? `### Focus areas\n${list(f.focus.map((r) => `${span(r.start, r.end)}: from x ${r.x}, y ${r.y}, size ${r.width} by ${r.height}`), "None: the whole screen is shown small.")}\n\n` : "")
-      + `### Zooms\n${list(f.zooms.map((z) => `${span(z.start, z.end)}: ${z.scale}x at x ${z.x}, y ${z.y}`), "None.")}\n`;
+      + `### Zooms\n${list(f.zooms.map((z) => `${span(z.start, z.end)}: ${z.scale}x at x ${z.x}, y ${z.y}`), "None.")}\n\n`
+      + `### Highlight boxes\n${list(f.highlights.map((r) => `${span(r.start, r.end)}: from x ${r.x}, y ${r.y}, size ${r.width} by ${r.height}`), "None.")}\n\n`
+      + `### Step headers\n${list(f.steps.map((s, i) => `${span(s.start, s.end)}: ${i + 1} of ${f.steps.length}, ${s.title}`), "None.")}\n`;
   };
   const { privacy: p, source: s } = plan;
-  return `# ${name}: proposed edit (approve before rendering)\n\nSource ${s.file}, ${s.duration.toFixed(1)}s, ${s.width}x${s.height}.\n\n`
+  return `# ${name}: proposed edit (approve before rendering)\n\nSource ${s.file}, ${s.duration.toFixed(1)}s, ${s.width}x${s.height}. Profile: ${plan.profile}.\n\n`
     + `${section("Landscape", plan.landscape)}\n`
     + (plan.portrait ? section(`Portrait short, "${plan.portrait.topic}"`, plan.portrait) : "## Portrait short\n\nNot planned.\n")
     + `\n## Privacy\n\nReviewed: ${p.reviewed ? "yes" : "no"}\n\n### Findings\n${list(p.findings.map((f) => `${span(f.start, f.end)}, ${f.where}: ${f.note} (${f.resolution}${f.reason ? `: ${f.reason}` : ""})`), "None recorded.")}\n\n`

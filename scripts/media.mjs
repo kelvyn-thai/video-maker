@@ -42,6 +42,17 @@ export function save(file, value) {
 /** One hash over the recording, the working copy, the exact edit plan and captions, and the template that draws them. */
 export const approvalHash = ({ source, input, edit, captions, template }) => sha256(JSON.stringify([source, input, edit, captions, template]));
 
+/** Problems in the recording's sound, from ffmpeg's loudness measurement (null when there is no audio track). */
+export function audioNotes(loudness) {
+  if (!loudness) return ["The recording has no audio track."];
+  const { input_i, input_tp } = loudness;
+  if (!(input_i > -70)) return ["The audio track is silent. Check the microphone if you were speaking."];
+  return [
+    ...(input_i < -35 ? [`The sound is very quiet (${input_i} LUFS). It will be raised, together with its noise.`] : []),
+    ...(input_tp > -0.1 ? [`The sound reaches ${input_tp} dBTP and may be distorted. That cannot be repaired.`] : []),
+  ];
+}
+
 /** Why this process may not record an approval, or null. Approval belongs to a person at a terminal. */
 export function approvalBlocker(env, stdin, stdout) {
   const agent = ["CLAUDECODE", "CODEX_SANDBOX", "CODEX_THREAD_ID", "CURSOR_AGENT", "AI_AGENT"].find((key) => env[key]);

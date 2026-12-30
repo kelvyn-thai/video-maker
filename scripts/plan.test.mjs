@@ -54,6 +54,15 @@ test("bad zooms, focus areas and unknown fields are rejected", () => {
   assert.throws(() => parsePlan(null, words, actual));
 });
 
+test("highlights and step headers are checked, and old plans without them still work", () => {
+  assert.deepEqual(parsePlan(good(), words, actual).plan.landscape.steps, []);
+  const box = { start: 6, end: 8, x: 0.1, y: 0.1, width: 0.2, height: 0.1 };
+  rejects((p) => { p.landscape.highlights = [box, { ...box, start: 7, end: 9 }]; }, /landscape\.highlights\[1\]: overlaps/);
+  rejects((p) => { p.portrait.highlights = [{ ...box, x: 0.7 }]; }, /portrait\.highlights\[0\]: is partly outside the focus area/);
+  rejects((p) => { p.portrait.steps = [{ start: 5, end: 9, title: "x".repeat(41) }]; }, /portrait\.steps\[0\]\.title/);
+  rejects((p) => { p.profile = "finance"; }, /profile/);
+});
+
 test("the short must be 30 to 60 seconds unless the plan says otherwise", () => {
   rejects((p) => { p.portrait.keeps = [[0, 10]]; }, /short is 10\.0s/);
   rejects((p) => { p.portrait.keeps = [[0, 90]]; }, /short is 90\.0s/);

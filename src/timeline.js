@@ -9,7 +9,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const smooth = (k) => { const c = clamp(k, 0, 1); return c * c * (3 - 2 * c); };
 
 export const toFrames = (seconds) => Math.round(seconds * FPS);
-export const clipFrames = ([a, b]) => Math.max(1, toFrames(b - a));
+export const clipFrames = ([a, b]) => toFrames(b) - toFrames(a);
 export const totalFrames = (keeps) => keeps.reduce((n, k) => n + clipFrames(k), 0);
 
 /** Parts of a that are also in b, at least min seconds long. */
@@ -32,15 +32,16 @@ export function keepsFromSilences(silences, duration, pad = 0.25) {
   return keeps.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]);
 }
 
-/** Move captions from source time to output time, dropping words that were cut. */
+/** Move words from source time to output time, dropping the ones that were cut. Counted in frames, like the picture. */
 export function remapCaptions(captions, keeps) {
   const out = [];
   let offset = 0;
-  for (const [a, b] of keeps) {
+  for (const k of keeps) {
+    const [a, b] = k.map(toFrames);
     for (const c of captions) {
-      const mid = (c.startMs + c.endMs) / 2000;
+      const mid = ((c.startMs + c.endMs) / 2000) * FPS;
       if (mid < a || mid >= b) continue;
-      const move = (ms) => Math.round((offset + clamp(ms / 1000, a, b) - a) * 1000);
+      const move = (ms) => Math.round(((offset + clamp((ms / 1000) * FPS, a, b) - a) / FPS) * 1000);
       out.push({ ...c, startMs: move(c.startMs), endMs: move(c.endMs), timestampMs: null });
     }
     offset += b - a;
@@ -48,12 +49,46 @@ export function remapCaptions(captions, keeps) {
   return out;
 }
 
+/** Group words into captions. A new one starts after a sentence, after a pause, or when the text gets too long. */
+export function captionPages(words, maxChars, pauseMs = 700, holdMs = 400) {
+  const pages = [];
+  for (const w of words) {
+    const last = pages.at(-1);
+    const end = last?.words.at(-1);
+    if (!last || /[.?!]$/.test(last.text) || w.startMs - end.endMs > pauseMs || last.text.length + w.text.trim().length + 1 > maxChars) {
+      pages.push({ text: w.text.trim(), startMs: w.startMs, words: [w] });
+    } else {
+      last.words.push(w);
+      last.text += ` ${w.text.trim()}`;
+    }
+  }
+  return pages.map((p, i) => ({ ...p, endMs: Math.min(p.words.at(-1).endMs + holdMs, pages[i + 1]?.startMs ?? Infinity) }));
+}
+
+/**
+ * Time words from the moments whisper finished hearing them. Each word starts where the previous one ended, or after
+ * the pause between them. Whisper's own start times drift by up to a second, which loses words next to a cut.
+ */
+export function timeWords(words, pauses, from = 0) {
+  let at = from;
+  return words.map(({ text, heard }, i) => {
+    let end = Math.max(at, heard);
+    const pause = pauses.findLast(([s, e]) => e > at && e < end && s >= at - 0.5);
+    const start = Math.max(at, pause?.[1] ?? 0);
+    // The last word before a pause sounds until the pause begins.
+    const next = pauses.find(([s, e]) => s >= end && s - end < 0.8 && e <= (words[i + 1]?.heard ?? Infinity));
+    if (next) end = next[0];
+    at = end;
+    return { text, startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), timestampMs: null, confidence: null };
+  });
+}
+
 /** Output frame that shows the middle of a source range, or null when the range is cut. */
 export function outputFrame([start, end], keeps) {
   let offset = 0;
   for (const k of keeps) {
     const [shown] = intersectRanges([[start, end]], [k]);
-    if (shown) return offset + Math.min(clipFrames(k) - 1, toFrames((shown[0] + shown[1]) / 2 - k[0]));
+    if (shown) return offset + Math.min(clipFrames(k) - 1, toFrames((shown[0] + shown[1]) / 2) - toFrames(k[0]));
     offset += clipFrames(k);
   }
   return null;

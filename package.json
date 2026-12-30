@@ -2,8 +2,13 @@
   "name": "video-maker",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24 <27"
+  },
   "scripts": {
+    "doctor": "node scripts/video.mjs doctor",
     "propose": "node scripts/video.mjs propose",
+    "check": "node scripts/video.mjs check",
     "render": "node scripts/video.mjs render",
     "test": "node --test scripts/*.test.mjs",
     "typecheck": "tsc --noEmit"

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { approvalBlocker, approvalHash, outputState, rawFile, save, sha256, sha256File, videoName } from "./media.mjs";
+import { approvalBlocker, approvalHash, audioNotes, outputState, rawFile, save, sha256, sha256File, videoName } from "./media.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "video-maker-test-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -62,4 +62,12 @@ test("finished outputs are skipped and other files are never overwritten", () =>
   assert.equal(outputState(files, undefined, "h"), "blocked");
   fs.writeFileSync(files.srt, "edited by hand");
   assert.equal(outputState(files, record, "h"), "blocked");
+});
+
+test("sound problems are named", () => {
+  assert.match(audioNotes(null)[0], /no audio track/);
+  assert.match(audioNotes({ input_i: -Infinity, input_tp: -Infinity })[0], /silent/);
+  assert.match(audioNotes({ input_i: -45, input_tp: -20 })[0], /very quiet/);
+  assert.match(audioNotes({ input_i: -10, input_tp: 0.5 })[0], /distorted/);
+  assert.deepEqual(audioNotes({ input_i: -17, input_tp: -2 }), []);
 });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FORMATS, SAFE, frameAt, intersectRanges, keepsFromSilences, outputFrame, remapCaptions, totalFrames } from "../src/timeline.js";
+import { FORMATS, SAFE, captionPages, frameAt, intersectRanges, keepsFromSilences, outputFrame, remapCaptions, timeWords, totalFrames } from "../src/timeline.js";
 
 test("silences are cut with padding, including at the ends", () => {
   assert.deepEqual(keepsFromSilences([[0, 2], [5, 8], [9, 10]], 10), [[1.75, 5.25], [7.75, 9.25]]);
@@ -66,4 +66,28 @@ test("a clip that starts inside a zoom opens zoomed in", () => {
   const args = { source, view: source, focus: [], zooms: [{ start: 12, end: 18, x: 0.5, y: 0.5, scale: 2 }] };
   assert.equal(frameAt({ ...args, t: 12.1, clipStart: 12.1 }).width, 3200);
   assert.ok(frameAt({ ...args, t: 12.1, clipStart: 10 }).width < 3200);
+});
+
+test("captions do not drift from the picture over many cuts", () => {
+  const keeps = Array.from({ length: 100 }, (_, i) => [i * 3, i * 3 + 2.015]);
+  const words = keeps.map(([a]) => ({ text: "w", startMs: a * 1000, endMs: a * 1000 + 300 }));
+  const out = remapCaptions(words, keeps);
+  let frame = 0;
+  keeps.forEach((k, i) => {
+    assert.ok(Math.abs(out[i].startMs - (frame / 30) * 1000) < 1, `clip ${i}`);
+    frame += Math.round(k[1] * 30) - Math.round(k[0] * 30);
+  });
+  assert.equal(frame, totalFrames(keeps));
+});
+
+test("captions break at sentences, pauses and the length limit, and do not stay through silence", () => {
+  const w = (text, startMs, endMs) => ({ text: ` ${text}`, startMs, endMs });
+  const pages = captionPages([w("Hello", 0, 300), w("there.", 300, 600), w("Now", 650, 900), w("wait", 5000, 5200), w("something", 5200, 5600), w("long", 5600, 5900)], 14);
+  assert.deepEqual(pages.map((p) => p.text), ["Hello there.", "Now", "wait something", "long"]);
+  assert.deepEqual(pages.map((p) => p.endMs), [650, 1300, 5600, 6300]);
+});
+
+test("words are timed from when they were heard and from the pauses around them", () => {
+  const words = timeWords([{ text: "one", heard: 0.4 }, { text: "video.", heard: 1.0 }, { text: "Next", heard: 3.5 }], [[1.2, 3.1]]);
+  assert.deepEqual(words.map((x) => [x.startMs, x.endMs]), [[0, 400], [400, 1200], [3100, 3500]]);
 });
