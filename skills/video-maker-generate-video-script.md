@@ -35,6 +35,8 @@ Words that sound like him, from the pnpm post: "strange", "so", "but then", "wai
 
 The pnpm post is the main source for tone. The Docker post is compact work notes: use it for how to sum up a result, not for how to talk.
 
+For a script meant to be spoken, his own sample is `references/script-ckad-exam.md`; follow its voice over this table.
+
 His spoken voice has not been checked against a recording yet. When a transcript of him talking exists, prefer it over this table. This file is public: update the table from a transcript only after he approves the exact lines to add, with private details removed.
 
 ## Speaking
