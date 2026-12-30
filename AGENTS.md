@@ -6,6 +6,7 @@ Rules for every AI agent that works in this repository.
 
 - To edit a recording, follow `skills/video-edit.md`.
 - To add a reference video, follow `skills/add-reference.md`.
+- To write a video script in Kelvyn's voice, follow `skills/video-maker-generate-video-script.md`.
 - To check the setup, run `npm run doctor`. Setup, commands and the edit plan are in `docs/setup.md`.
 
 ## Never
