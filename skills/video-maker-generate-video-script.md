@@ -17,7 +17,16 @@ A script with slots is a draft. Say so.
 
 ## Voice
 
-Taken from Kelvyn's dev.to posts, mainly the [pnpm](https://dev.to/kelvynthai/pnpm-content-addressable-store-looks-broken-on-macos-30eh) and [Next.js Docker](https://dev.to/kelvynthai/cut-our-nextjs-docker-image-by-60-43jh) ones.
+Start with [his CKAD script](../references/voice-ckad-exam.md). He wrote it to be spoken, so it is the closest source for how a video should sound. Its habits:
+
+- Greets, gives the result, then says the two things he'll share.
+- "Why three? Well, …" and "Pretty simple, right?"
+- A playful pushback: "Are you kidding me? No, I'm serious!" Once per video at most.
+- "We" and "our" when working through it with the viewer.
+- Very short advice: "Take a breath. Don't rush."
+- A warm, plain sign-off: "Good luck …, and happy learning!"
+
+The table below adds traits from his dev.to posts, mainly the [pnpm](https://dev.to/kelvynthai/pnpm-content-addressable-store-looks-broken-on-macos-30eh) and [Next.js Docker](https://dev.to/kelvynthai/cut-our-nextjs-docker-image-by-60-43jh) ones.
 
 | Trait | How it shows in the writing | How to say it on camera |
 | --- | --- | --- |
@@ -33,7 +42,7 @@ Taken from Kelvyn's dev.to posts, mainly the [pnpm](https://dev.to/kelvynthai/pn
 
 Words that sound like him, from the pnpm post: "strange", "so", "but then", "wait a minute", "let's say", "in my case", "as you can see", "right?". A phrase that states a fact, such as "I spent many hours", is allowed only when it is true for this story.
 
-The pnpm post is the main source for tone. The Docker post is compact work notes: use it for how to sum up a result, not for how to talk.
+Among the posts, the pnpm one is the main source for tone. The Docker post is compact work notes: use it for how to sum up a result, not for how to talk.
 
 His spoken voice has not been checked against a recording yet. When a transcript of him talking exists, prefer it over this table. This file is public: update the table from a transcript only after he approves the exact lines to add, with private details removed.
 
@@ -51,7 +60,7 @@ His spoken voice has not been checked against a recording yet. When a transcript
 
 - "In today's fast-paced world", "let's dive in", "game-changer", "unlock", "leverage", "seamless", "robust".
 - "Hey guys, you won't believe", "the secret nobody tells you", or any claim bigger than the evidence.
-- A closing moral such as "never stop learning". End on what you'd do next, what's still unclear, or a real question.
+- A closing moral such as "never stop learning". End on what you'd do next, what's still unclear, a real question, or his short good-luck sign-off.
 - Rhetorical questions one after another, and the same transition twice.
 - Feelings the input doesn't mention.
 - Turning his opinion into balanced generic advice. Keep the opinion and say it's his.
@@ -169,7 +178,7 @@ What changed: a claim about everyone became his own position, from [his post abo
 
 ## Quality checklist
 
-- [ ] Every personal claim traces to the input or his writing. No open slot is presented as final.
+- [ ] Every personal claim traces to something Kelvyn wrote, said or confirmed. No open slot is presented as final.
 - [ ] One main message, and the viewer gets something usable.
 - [ ] His opinion is still there, stated as his.
 - [ ] Read aloud once: no sentence needs a second breath.
