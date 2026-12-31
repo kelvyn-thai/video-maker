@@ -62,8 +62,9 @@ export function lock(file) {
   return take();
 }
 
-/** One hash over the recording, the working copy, the exact edit plan and captions, and the template that draws them. */
-export const approvalHash = ({ source, input, edit, captions, template }) => sha256(JSON.stringify([source, input, edit, captions, template]));
+/** One hash over the recording, the working copy, the exact edit plan and captions, the template that draws them, and
+ * whatever else ends up in the video: a language script, its narration and the music. */
+export const approvalHash = ({ source, input, edit, captions, template, extra = [] }) => sha256(JSON.stringify([source, input, edit, captions, template, ...extra]));
 
 /** Problems in the recording's sound, from ffmpeg's loudness measurement (null when there is no audio track). */
 export function audioNotes(loudness) {
