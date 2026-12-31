@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { PIPER_VOICES, readCatalog } from "./audio.mjs";
 
 const MODEL_SHA1 = { "ggml-large-v3-turbo.bin": "4af2b29d7ec73d781377bfd1758ca957a807e941" };
 const output = (cmd, ...args) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26 }).toString();
@@ -64,6 +65,30 @@ export async function doctor({ root, library, FFMPEG, MODEL }) {
     for (const d of ["raw", "results"]) fs.accessSync(path.join(library, d), d === "raw" ? fs.constants.R_OK : fs.constants.W_OK);
     need(!`${fs.realpathSync(library)}${path.sep}`.startsWith(`${fs.realpathSync(root)}${path.sep}`), "is inside the public repository");
     return library;
+  });
+  // Optional features: reported, never a failure.
+  const optional = (name, how, test) => {
+    try {
+      console.log(`ok       ${name}: ${test()}`);
+    } catch {
+      console.log(`optional ${name}: not set up. ${how}`);
+    }
+  };
+  optional("Background music", "node scripts/video.mjs music", () => {
+    const { tracks } = readCatalog(path.join(library, "music"));
+    need(tracks.length, "empty");
+    return `${tracks.length} tracks`;
+  });
+  optional("macOS voices", "needs macOS; see docs/setup.md", () => {
+    const list = output("say", "-v", "?");
+    need(/ en_US /.test(list) && / vi_VN /.test(list), "missing");
+    return "English and Vietnamese (personal, non-commercial use only)";
+  });
+  optional("Piper voices", "see docs/setup.md", () => {
+    output(process.env.PIPER ?? "piper", "--help");
+    const models = fs.readdirSync(PIPER_VOICES).filter((f) => f.endsWith(".onnx"));
+    need(models.length, "no voice");
+    return models.join(", ");
   });
   if (failed) throw new Error(`${failed} of the checks above failed`);
   console.log("Everything is ready.");

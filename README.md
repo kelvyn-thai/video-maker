@@ -14,6 +14,7 @@ You record the demonstration. AI proposes the edit (cuts, zooms, highlight boxes
 
 - **16:9**: full technical tutorial.
 - **9:16**: short vertical video on one topic, typically 30 to 60 seconds.
+- Optional background music, and English and Vietnamese versions of both.
 
 ## Setup and usage
 

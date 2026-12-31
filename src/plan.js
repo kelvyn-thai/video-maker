@@ -22,6 +22,8 @@ const schema = z.strictObject({
   version: z.literal(2, "this plan was made by an older version; run propose again with --replace"),
   profile: z.enum(Object.keys(PROFILES)).default("ai-tools"),
   source: z.strictObject({ file: words, sha256: z.string().regex(/^[0-9a-f]{64}$/), width: z.number().int().positive(), height: z.number().int().positive(), duration: z.number().positive() }),
+  // Background music for both videos. Left out or null means none. "below" is how far under the narration it sits.
+  music: z.strictObject({ track: words, below: z.number().min(10).max(30).default(16) }).nullish(),
   privacy: z.strictObject({
     reviewed: z.boolean(),
     findings: z.array(z.strictObject({
@@ -145,6 +147,7 @@ export function describePlan(name, plan) {
   return `# ${name}: proposed edit (approve before rendering)\n\nSource ${s.file}, ${s.duration.toFixed(1)}s, ${s.width}x${s.height}. Profile: ${plan.profile}.\n\n`
     + `${section("Landscape", plan.landscape)}\n`
     + (plan.portrait ? section(`Portrait short, "${plan.portrait.topic}"`, plan.portrait) : "## Portrait short\n\nNot planned.\n")
+    + `\n## Background music\n\n${plan.music ? `${plan.music.track}, ${plan.music.below} LU under the narration, lower again while speaking` : "None."}\n`
     + `\n## Privacy\n\nReviewed: ${p.reviewed ? "yes" : "no"}\n\n### Findings\n${list(p.findings.map((f) => `${span(f.start, f.end)}, ${f.where}: ${f.note} (${f.resolution}${f.reason ? `: ${f.reason}` : ""})`), "None recorded.")}\n\n`
     + `### Hidden areas, in both videos\n${list(p.redactions.map((r) => `${span(r.start, r.end)}: ${r.mode}, from x ${r.x}, y ${r.y}, size ${r.width} by ${r.height}`), "None.")}\n`;
 }

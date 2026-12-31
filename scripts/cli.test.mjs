@@ -77,5 +77,30 @@ test("the command line, end to end without approval", { skip }, async (t) => {
     fs.writeFileSync(result("moving-approval.json"), JSON.stringify({ hash: "from another plan" }));
     refused(["render", "moving"], /changed after approval/);
   });
+  await t.test("a language version needs its translation, and its own approval by a person", () => {
+    refused(["localize", "moving"], /needs --lang/);
+    refused(["check", "moving", "--lang", "vi"], /Run localize first/);
+    assert.equal(cli(["localize", "moving", "--lang", "vi"]).status, 0);
+    refused(["localize", "moving", "--lang", "vi"], /exists\. Edit it/);
+    const script = JSON.parse(fs.readFileSync(result("moving-vi-script.json"), "utf8"));
+    assert.equal(script.voice.voice, "Linh");
+    script.landscape.steps = ["not in the edit"];
+    fs.writeFileSync(result("moving-vi-script.json"), JSON.stringify(script));
+    refused(["check", "moving", "--lang", "vi"], /needs 0 titles/);
+    refused(["approve", "moving", "--lang", "vi"], /AI agent/, { CLAUDECODE: "1" });
+    refused(["render", "moving", "--lang", "xx"], /--lang must be/);
+    assert.equal(cli(["localize", "moving", "--lang", "en"]).status, 0);
+    assert.equal(JSON.parse(fs.readFileSync(result("moving-en-script.json"), "utf8")).voice.provider, "original");
+  });
+  await t.test("the built-in music is made once, and a saved voice is reused", () => {
+    assert.equal(cli(["music"]).status, 0);
+    const track = path.join(library, "music/sound-01.wav");
+    const made = sha256File(track);
+    assert.match(cli(["music"]).text, /exists, kept/);
+    assert.equal(sha256File(track), made);
+    assert.equal(cli(["preview", "--lang", "en", "--provider", "original", "--save"]).status, 0);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(library, "voices.json"), "utf8")).en.provider, "original");
+    refused(["preview", "--lang", "en", "--speed", "3"], /speed/);
+  });
   await t.test("the recording is unchanged", () => assert.equal(sha256File(path.join(library, "raw/moving.mp4")), before));
 });

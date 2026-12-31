@@ -2,7 +2,7 @@ import { Composition, registerRoot, useCurrentFrame, useVideoConfig, AbsoluteFil
 import { Video } from "@remotion/media";
 import type { Caption } from "@remotion/captions";
 import { PROFILES } from "./profiles.js";
-import { captionPages, clipFrames, FORMATS, FPS, frameAt, remapCaptions, SAFE, toFrames, totalFrames } from "./timeline.js";
+import { captionPages, clipFrames, FORMATS, FPS, frameAt, SAFE, toFrames, totalFrames } from "./timeline.js";
 
 type Area = { start: number; end: number; x: number; y: number; width: number; height: number };
 type Format = keyof typeof FORMATS;
@@ -16,7 +16,7 @@ type Props = {
   highlights: Area[];
   steps: { start: number; end: number; title: string }[];
   redactions: (Area & { mode: "box" | "blur" })[];
-  captions: Caption[];
+  captions: Caption[]; // in output time
 };
 
 // The portrait picture and its captions both stay clear of the areas that TikTok and Shorts cover.
@@ -95,7 +95,7 @@ const Tutorial = (p: Props & { format: Format }) => (
         </Series.Sequence>
       ))}
     </Series>
-    <Captions captions={remapCaptions(p.captions, p.keeps)} format={p.format} profile={PROFILES[p.profile]} />
+    <Captions captions={p.captions} format={p.format} profile={PROFILES[p.profile]} />
   </AbsoluteFill>
 );
 

@@ -64,6 +64,22 @@ Times are seconds in the recording. Positions and sizes are fractions of the pic
 | `privacy.redactions` | areas hidden in both videos: like a focus area, plus `mode`: `box`, or `blur`, which hides less |
 | `privacy.reviewed` | set to `true` after looking through all privacy sheets and the transcript |
 
+### Background music
+
+Optional, per video. `node scripts/video.mjs music` composes two original tracks into `~/Documents/video-maker/music/`. Add `"music": { "track": "sound-01" }` to `<name>-edit.json`; leave it out, or use `null`, for none. `below` (10 to 30, default 16) is how far under the narration it sits, and it drops further while someone speaks. It fades in over 2 s and out over 3 s. See `skills/video-maker-background-music.md`.
+
+### English and Vietnamese versions
+
+Optional, after the edit is ready. `localize <name> --lang vi` writes `<name>-vi-script.json`; translate it, then run `check`, `approve` and `render` with `--lang vi`. See `skills/video-maker-multilingual.md`.
+
+| Voice provider | Needs | License and limits |
+|---|---|---|
+| `original` | nothing | the recording's own sound; for the other language you get translated subtitles only |
+| `say` | macOS, with the Samantha and Linh voices | personal, non-commercial use only (macOS license, "System Voices") |
+| `piper` | `uv tool install piper-tts`, and a voice `<voice>.onnx` with its `.onnx.json` in `~/.cache/piper/` | Piper is GPL-3.0; every voice has its own dataset license, so read its `MODEL_CARD`. Not tried against a real Piper install yet |
+
+Paid cloud voices are not included. OpenAI's Speech API models are [deprecated, with shutdown on 6 January 2027](https://developers.openai.com/api/docs/deprecations).
+
 ### Sound
 
 `propose` warns when the sound is missing, silent, very quiet or may be distorted. `render` brings each video to -14 LUFS with peaks below -1 dBTP, a common level for online video. YouTube publishes no exact number.
@@ -86,6 +102,8 @@ Folders are one level deep: files sit directly inside, with no subfolders. Media
 | `references/` | catalog, one note per reference video, editing profiles | yes |
 | `~/Documents/video-maker/raw/` | recordings before editing | no |
 | `~/Documents/video-maker/results/` | proposals and rendered videos | no |
+| `~/Documents/video-maker/music/` | background tracks and `catalog.json` | no |
+| `~/Documents/video-maker/voices.json` | the saved voice for each language | no |
 | `src/`, `scripts/` | template, plan rules and look; commands and tests | yes |
 | `skills/` | project skills, one file each | yes |
 | `languages/` | `eng.txt`, `vi.txt`: names whisper should recognise | yes |
@@ -101,4 +119,6 @@ Folders are one level deep: files sit directly inside, with no subfolders. Media
 - The privacy sheets show a frame every 5 s and one at each visible change, at most one per second. Something shown for less time can be missed.
 - The portrait margins are conservative estimates. TikTok and YouTube publish figures for ads, not for normal posts.
 - Subtitles need review. A synthetic Vietnamese test heard "pods" as "thốt", and the term list did not fix it.
+- A translated version keeps the cuts: narration that is too long is sped up by at most 1.25x, and beyond that `check` asks for shorter text. The video is never stretched.
+- The highlighted word in translated captions is estimated from word length.
 - No webcam layer, noise removal or automatic detection of secrets yet.
