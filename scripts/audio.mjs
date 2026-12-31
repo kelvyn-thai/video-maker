@@ -92,8 +92,9 @@ export function narrationArgs(files, fitted, total, output) {
 const CROSSFADE = 2;
 /** Turn a track that was not made to loop into one that can: its end fades into its own beginning. */
 export function loopArgs(track, output) {
-  return ["-i", track, "-filter_complex",
-    `[0]aresample=48000,asplit[a][b];[a]atrim=start=${CROSSFADE},asetpts=PTS-STARTPTS[body];[b]atrim=end=${CROSSFADE}[head];[body][head]acrossfade=d=${CROSSFADE}[a]`,
+  // The track is read twice: with one input and asplit, FFmpeg 6.1 writes an empty file, which then repeats forever in mixArgs.
+  return ["-i", track, "-i", track, "-filter_complex",
+    `[0]aresample=48000,atrim=start=${CROSSFADE},asetpts=PTS-STARTPTS[body];[1]aresample=48000,atrim=end=${CROSSFADE}[head];[body][head]acrossfade=d=${CROSSFADE}[a]`,
     "-map", "[a]", output];
 }
 
@@ -107,7 +108,7 @@ export function mixArgs({ video, music, gain, duration, hasAudio = true }, outpu
   const graph = hasAudio
     ? `${bed}[m];[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit[v][key];[m][key]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=600[d];[v][d]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.83:level=false[a]`
     : `${bed}[a]`;
-  // The repeated track is cut at the input: FFmpeg 6.1 never finishes a graph with an endless one.
+  // The repeated track is cut at the input, so that the graph never has an endless one.
   return ["-i", video, "-stream_loop", "-1", "-t", String(duration), "-i", music, "-filter_complex", graph, "-map", "0:v", "-map", "[a]", "-t", String(duration),
     "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output];
 }

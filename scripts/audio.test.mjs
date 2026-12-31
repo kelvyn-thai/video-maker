@@ -85,6 +85,7 @@ test("the finished video gets the narration, and music that ducks under it and l
   const track = { id: "a", title: "A", path: at("track.wav"), loop: false };
   const use = (level) => prepareMusic(track, { work: dir, ffmpeg, probe, loudness: () => ({ input_i: level }) });
   assert.throws(() => use(-Infinity), /silent/);
+  assert.ok(Math.abs(probe(at("loop.wav")).duration - 5) < 0.1, "the loop is the track without the crossfade");
   const result = finish({ key: "t", narration: at("narration.wav") }, at("raw.mp4"), {
     music: use(-21), below: 16, step: (label) => at(`${label}.mp4`), ffmpeg, probe, normalize: () => false,
   });
