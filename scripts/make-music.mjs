@@ -94,12 +94,20 @@ export function makeMusic(musicDir, { replace = false } = {}) {
   for (const track of TRACKS) {
     const file = `${track.id}.wav`;
     const output = path.join(musicDir, file);
-    if (fs.existsSync(output) && !replace) { console.log(`${file}: exists, kept`); continue; }
-    fs.rmSync(output, { force: true });
-    fs.writeFileSync(output, wav(compose(track)), { flag: "wx" });
+    const exists = fs.existsSync(output) && !replace;
+    if (exists && catalog.tracks.some((t) => t.id === track.id)) { console.log(`${file}: exists, kept`); continue; }
+    const sound = wav(compose(track));
+    // A file without an entry is ours only if it is exactly what this composes, for example after an interrupted run.
+    if (exists && !sound.equals(fs.readFileSync(output))) { console.log(`${file}: not listed in catalog.json and not made by this command; kept, add its entry yourself`); continue; }
+    if (!exists) {
+      const partial = `${output}.partial`;
+      fs.rmSync(partial, { force: true });
+      fs.writeFileSync(partial, sound, { flag: "wx" });
+      fs.renameSync(partial, output);
+    }
     const entry = { id: track.id, file, title: track.title, source: "composed by scripts/make-music.mjs", license: "original, free to use", loop: true };
     catalog.tracks = [...catalog.tracks.filter((t) => t.id !== track.id), entry];
-    console.log(`${file}: made "${track.title}"`);
+    save(path.join(musicDir, "catalog.json"), catalog);
+    console.log(`${file}: ${exists ? "listed" : "made"} "${track.title}"`);
   }
-  save(path.join(musicDir, "catalog.json"), catalog);
 }

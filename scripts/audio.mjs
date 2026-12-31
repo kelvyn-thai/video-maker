@@ -111,11 +111,24 @@ export function mixArgs({ video, music, gain, duration, hasAudio = true }, outpu
     "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output];
 }
 
+/** The loop-ready file of a track and its loudness. Throws for a track that cannot be used, before anyone approves it. */
+export function prepareMusic(music, { work, ffmpeg, probe, loudness }) {
+  let track = music.path;
+  if (!music.loop) {
+    if (probe(track, false).duration < 3 * CROSSFADE) throw new Error(`music track "${music.id}" is too short to loop; it needs ${3 * CROSSFADE}s`);
+    track = path.join(work, "loop.wav");
+    ffmpeg(...loopArgs(music.path, track));
+  }
+  const level = loudness(track)?.input_i;
+  if (!(level > -70)) throw new Error(`music track "${music.id}" is silent`);
+  return { ...music, track, level };
+}
+
 /**
  * Turn a rendered video into the delivered one: swap in the narration, level the sound, lay the music under it. The
- * video part is { key, keeps, narration }. step names a temporary file. Returns the file that holds the result.
+ * video part is { key, narration }, music comes from prepareMusic. step names a temporary file. Returns the result.
  */
-export function finish(f, raw, { music, below, work, step, ffmpeg, probe, loudness, normalize }) {
+export function finish(f, raw, { music, below, step, ffmpeg, probe, normalize }) {
   let video = raw;
   if (f.narration) {
     const dubbed = step("dub");
@@ -125,17 +138,9 @@ export function finish(f, raw, { music, below, work, step, ffmpeg, probe, loudne
   const leveled = step("level");
   if (normalize(f.key, video, leveled)) video = leveled;
   if (!music) return video;
-  let track = music.path;
-  if (!music.loop) {
-    if (probe(track, false).duration < 3 * CROSSFADE) throw new Error(`music track "${music.id}" is too short to loop; it needs ${3 * CROSSFADE}s`);
-    track = path.join(work, "loop.wav");
-    ffmpeg(...loopArgs(music.path, track));
-  }
-  const level = loudness(track)?.input_i;
-  if (!(level > -70)) throw new Error(`music track "${music.id}" is silent`);
   const mixed = step("mix");
   const { duration, hasAudio } = probe(video);
-  ffmpeg(...mixArgs({ video, music: track, gain: -14 - below - level, duration, hasAudio }, mixed));
+  ffmpeg(...mixArgs({ video, music: music.track, gain: -14 - below - music.level, duration, hasAudio }, mixed));
   console.log(`${f.key}: added "${music.title}", ${below} LU under the narration`);
   return mixed;
 }

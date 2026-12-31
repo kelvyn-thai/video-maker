@@ -98,6 +98,8 @@ test("the command line, end to end without approval", { skip }, async (t) => {
     const made = sha256File(track);
     assert.match(cli(["music"]).text, /exists, kept/);
     assert.equal(sha256File(track), made);
+    fs.rmSync(path.join(library, "music/catalog.json")); // as after an interrupted run
+    assert.match(cli(["music"]).text, /sound-01\.wav: listed/);
     assert.equal(cli(["preview", "--lang", "en", "--provider", "original", "--save"]).status, 0);
     assert.equal(JSON.parse(fs.readFileSync(path.join(library, "voices.json"), "utf8")).en.provider, "original");
     refused(["preview", "--lang", "en", "--speed", "3"], /speed/);

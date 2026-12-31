@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { findTrack, finish, fitNarration, narrationArgs, readCatalog, voiceShape } from "./audio.mjs";
+import { findTrack, finish, fitNarration, narrationArgs, prepareMusic, readCatalog, voiceShape } from "./audio.mjs";
 import { lostTerms, parseScript, scriptSkeleton, spreadWords } from "./localize.mjs";
 
 const bin = process.env.FFMPEG_DIR ?? "/opt/homebrew/opt/ffmpeg-full/bin";
@@ -80,9 +80,11 @@ test("the finished video gets the narration, and music that ducks under it and l
   ffmpeg(...narrationArgs([at("speech.wav")], [{ start: 4, tempo: 1 }], 12, at("narration.wav")));
   ffmpeg("-f", "lavfi", "-i", "color=s=64x64:d=12:r=30", "-f", "lavfi", "-t", "12", "-i", "anullsrc", "-c:v", "libx264", "-c:a", "aac", at("raw.mp4"));
   ffmpeg("-f", "lavfi", "-i", "sine=f=200:d=7", at("track.wav"));
+  const track = { id: "a", title: "A", path: at("track.wav"), loop: false };
+  const use = (level) => prepareMusic(track, { work: dir, ffmpeg, probe, loudness: () => ({ input_i: level }) });
+  assert.throws(() => use(-Infinity), /silent/);
   const result = finish({ key: "t", narration: at("narration.wav") }, at("raw.mp4"), {
-    music: { id: "a", title: "A", path: at("track.wav"), loop: false }, below: 16, work: dir, step: (label) => at(`${label}.mp4`), ffmpeg, probe,
-    loudness: () => ({ input_i: -21 }), normalize: () => false,
+    music: use(-21), below: 16, step: (label) => at(`${label}.mp4`), ffmpeg, probe, normalize: () => false,
   });
   const music = "lowpass=f=400,lowpass=f=400";
   const quiet = rms(result, 2.5, 3.5, music);

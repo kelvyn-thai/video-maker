@@ -20,7 +20,7 @@ import { PROFILES } from "../src/profiles.js";
 import { captionPages, FORMATS, FPS, intersectRanges, keepsFromSilences, outputFrame, remapCaptions, timeWords, totalFrames } from "../src/timeline.js";
 import { describePlan, openPrivacyIssues, parsePlan } from "../src/plan.js";
 import { doctor } from "./doctor.mjs";
-import { DEFAULT_VOICE, findTrack, finish, fitNarration, narrationArgs, PIPER_VOICES, readCatalog, SAY_LICENSE, speak, voiceShape } from "./audio.mjs";
+import { DEFAULT_VOICE, findTrack, finish, fitNarration, narrationArgs, PIPER_VOICES, prepareMusic, readCatalog, SAY_LICENSE, speak, voiceShape } from "./audio.mjs";
 import { LANGUAGE_NAMES, lostTerms, parseScript, scriptSkeleton, spreadWords } from "./localize.mjs";
 import { makeMusic } from "./make-music.mjs";
 import { approvalBlocker, approvalHash, audioNotes, fresh, lock, outputState, rawFile, readJson, save, sha256, sha256File, videoName } from "./media.mjs";
@@ -233,8 +233,18 @@ function load(name, { lang, speakNow = false } = {}) {
 
   const prefix = lang ? `${lang}-` : ""; // every file of a language version carries its language
   const extra = [];
-  const music = plan.music && findTrack(musicDir, plan.music.track);
-  if (music) extra.push("music", sha256File(music.path), JSON.stringify([music.loop, music.license]));
+  // Sound that ends up in the video is copied first, so that what is hashed is what gets mixed.
+  const snapshot = (file) => {
+    const copy = path.join(work, `copy-${path.basename(file)}`);
+    fs.copyFileSync(file, fresh(copy), fs.constants.COPYFILE_FICLONE);
+    return copy;
+  };
+  let music = plan.music && findTrack(musicDir, plan.music.track);
+  if (music) {
+    music = { ...music, path: snapshot(music.path) };
+    extra.push("music", sha256File(music.path), JSON.stringify([music.loop, music.license]));
+    music = prepareMusic(music, { work, ffmpeg, probe, loudness });
+  }
   const script = lang && parse(`${lang}-script.json`);
   const localized = script && parseScript(script.value, { plan, captions, language: lang });
   const dubbed = localized && localized.voice.provider !== "original";
@@ -242,7 +252,7 @@ function load(name, { lang, speakNow = false } = {}) {
   const formats = Object.keys(FORMATS).filter((id) => plan[id]).map((id) => {
     let { keeps, zooms, highlights, steps, focus = [] } = plan[id];
     let shown = remapCaptions(plan[id].captions ?? captions, keeps);
-    let narration;
+    let narration, audio; // the file the person listens to, and its copy that gets mixed
     if (localized) {
       let segments = localized[id].segments;
       steps = steps.map((s, i) => ({ ...s, title: localized[id].steps[i] }));
@@ -254,12 +264,14 @@ function load(name, { lang, speakNow = false } = {}) {
           save(timing, narrate(localized.voice, segments, +(totalFrames(keeps) / FPS).toFixed(3), narration));
         }
         if (!fs.existsSync(narration) || !fs.existsSync(timing)) throw new Error(`the ${LANGUAGE_NAMES[lang]} narration is missing. Run check ${name} --lang ${lang}`);
-        segments = readJson(timing); // captions follow the voice
-        extra.push(sha256File(narration), sha256File(timing));
+        audio = snapshot(narration);
+        const times = snapshot(timing);
+        segments = readJson(times); // captions follow the voice
+        extra.push(sha256File(audio), sha256File(times));
       }
       shown = spreadWords(segments);
     }
-    return { id, key: `${prefix}${id}`, ...plan[id], steps, shown, narration, props: path.join(work, `${id}.json`), values: { profile: plan.profile, highlights, steps, source: { width: plan.source.width, height: plan.source.height }, keeps, zooms, focus, redactions: plan.privacy.redactions, captions: shown } };
+    return { id, key: `${prefix}${id}`, ...plan[id], steps, shown, narration, audio, props: path.join(work, `${id}.json`), values: { profile: plan.profile, highlights, steps, source: { width: plan.source.width, height: plan.source.height }, keeps, zooms, focus, redactions: plan.privacy.redactions, captions: shown } };
   });
   for (const f of formats) save(f.props, f.values);
   if (music || dubbed) extra.push("audio code", sha256File(path.join(root, "scripts/audio.mjs")));
@@ -361,7 +373,7 @@ function render(name, { lang, replace = false }) {
     console.log(`${f.key}: rendering ${(totalFrames(f.keeps) / FPS).toFixed(0)}s of video`);
     remotion("render", f, partial.raw);
     const step = (label) => { const file = f.partial(label); partials.push(fresh(file)); return file; };
-    fs.renameSync(finish(f, partial.raw, { music, below: plan.music?.below, work, step, ffmpeg, probe, loudness, normalize }), partial.mp4);
+    fs.renameSync(finish({ key: f.key, narration: f.audio }, partial.raw, { music, below: plan.music?.below, step, ffmpeg, probe, normalize }), partial.mp4);
     const made = probe(partial.mp4);
     const want = { ...FORMATS[f.id], frames: totalFrames(f.keeps) };
     for (const key of ["width", "height", "frames"]) if (made[key] !== want[key]) throw new Error(`${f.key} rendered with ${key} ${made[key]} instead of ${want[key]}; the file was not delivered`);
