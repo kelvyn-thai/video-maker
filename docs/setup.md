@@ -70,7 +70,7 @@ Optional, per video. `node scripts/video.mjs music` composes two original tracks
 
 ### English and Vietnamese versions
 
-Optional, after the edit is ready. `localize <name> --lang vi` writes `<name>-vi-script.json`; translate it, then run `check`, `approve` and `render` with `--lang vi`. See `skills/video-maker-multilingual.md`.
+Optional, after the edit is ready. `localize <name> --lang vi` writes `<name>.vi-script.json`; translate it, then run `check`, `approve` and `render` with `--lang vi`. See `skills/video-maker-multilingual.md`.
 
 | Voice provider | Needs | License and limits |
 |---|---|---|

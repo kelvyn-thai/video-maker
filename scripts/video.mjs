@@ -7,7 +7,7 @@
 // music                        -> adds the built-in tracks to music/ and lists the library
 // voices [--lang en|vi]        -> lists narration voices
 // preview --lang en|vi [--provider say|piper] [--voice V] [--speed N] [--save]  -> a short sample, --save keeps the choice
-// localize <name> --lang en|vi [--replace] -> results/<name>-<lang>-script.json, to translate
+// localize <name> --lang en|vi [--replace] -> results/<name>.<lang>-script.json, to translate
 // check, approve, render <name> --lang en|vi -> the same steps for that language version, with its own approval
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -183,6 +183,8 @@ function propose(target, { lang = "en", replace = false }) {
 
 const narration = (captions, note = "source time") => `\n## Narration (${note})\n\n${captionPages(captions, 80).map((p) => `- ${(p.startMs / 1000).toFixed(1)}s ${p.text}`).join("\n") || "None."}\n`;
 
+// A language version has a dot in its file names, which no video name can have, so it cannot hit another video's files.
+const versionFiles = (name, lang) => (file) => path.join(results, `${name}${lang ? `.${lang}` : ""}-${file}`);
 const readVoices = () => readJson(voicesFile) ?? {};
 const projectTerms = (lang) => fs.readFileSync(path.join(root, "languages", LANGUAGES[lang]), "utf8").split(",").map((t) => t.trim()).filter(Boolean);
 const srcHashes = () => fs.readdirSync(path.join(root, "src")).sort().map((f) => sha256File(path.join(root, "src", f))).join();
@@ -210,16 +212,18 @@ function load(name, { lang, speakNow = false } = {}) {
   if (name !== videoName(name)) throw new Error(`"${name}" is not a video name. Use the recording's name without its extension`);
   if (lang && !Object.hasOwn(LANGUAGES, lang)) throw new Error(`--lang must be ${Object.keys(LANGUAGES).join(" or ")}, not "${lang}"`);
   const out = (file) => path.join(results, `${name}-${file}`);
-  for (const f of ["edit.json", "captions.json", "input.mp4", ...(lang ? [`${lang}-script.json`] : [])]) {
-    if (!fs.existsSync(out(f))) throw new Error(`${out(f)} is missing. Run ${f.endsWith("script.json") ? "localize" : "propose"} first`);
+  const mine = versionFiles(name, lang);
+  for (const file of [out("edit.json"), out("captions.json"), out("input.mp4"), ...(lang ? [mine("script.json")] : [])]) {
+    if (!fs.existsSync(file)) throw new Error(`${file} is missing. Run ${file.endsWith("script.json") ? "localize" : "propose"} first`);
   }
   partials.push(lock(out("lock")));
+  if (speakNow) fs.rmSync(mine("check.json"), { force: true }); // an interrupted check does not count
   const parse = (file) => {
-    const text = fs.readFileSync(out(file), "utf8");
-    try { return { value: JSON.parse(text), hash: sha256(text) }; } catch (e) { throw new Error(`${out(file)} is not valid JSON: ${e.message}`); }
+    const text = fs.readFileSync(file, "utf8");
+    try { return { value: JSON.parse(text), hash: sha256(text) }; } catch (e) { throw new Error(`${file} is not valid JSON: ${e.message}`); }
   };
-  const edit = parse("edit.json");
-  const transcript = parse("captions.json");
+  const edit = parse(out("edit.json"));
+  const transcript = parse(out("captions.json"));
   // Remotion copies the whole public dir, so it gets only the working copy.
   const media = path.join(work, "public");
   fs.mkdirSync(media);
@@ -231,7 +235,6 @@ function load(name, { lang, speakNow = false } = {}) {
   const job = readJson(out("job.json"));
   if (job?.input !== working || job.source !== plan.source.sha256) throw new Error(`${out("input.mp4")} is not the working copy that propose made. Run propose again with --replace`);
 
-  const prefix = lang ? `${lang}-` : ""; // every file of a language version carries its language
   const extra = [];
   // Sound that ends up in the video is copied first, so that what is hashed is what gets mixed.
   const snapshot = (file) => {
@@ -245,7 +248,7 @@ function load(name, { lang, speakNow = false } = {}) {
     extra.push("music", sha256File(music.path), JSON.stringify([music.loop, music.license]));
     music = prepareMusic(music, { work, ffmpeg, probe, loudness });
   }
-  const script = lang && parse(`${lang}-script.json`);
+  const script = lang && parse(mine("script.json"));
   const localized = script && parseScript(script.value, { plan, captions, language: lang });
   const dubbed = localized && localized.voice.provider !== "original";
   if (localized) extra.push("language", lang, script.hash);
@@ -255,10 +258,10 @@ function load(name, { lang, speakNow = false } = {}) {
     let narration, audio; // the file the person listens to, and its copy that gets mixed
     if (localized) {
       let segments = localized[id].segments;
-      steps = steps.map((s, i) => ({ ...s, title: localized[id].steps[i] }));
+      steps = steps.map((s, i) => ({ ...s, title: localized[id].steps[i].text }));
       if (dubbed) {
-        narration = out(`${prefix}${id}-narration.wav`);
-        const timing = out(`${prefix}${id}-narration.json`);
+        narration = mine(`${id}-narration.wav`);
+        const timing = mine(`${id}-narration.json`);
         if (speakNow) {
           console.log(`${id}: speaking ${segments.length} segments with ${localized.voice.voice}`);
           save(timing, narrate(localized.voice, segments, +(totalFrames(keeps) / FPS).toFixed(3), narration));
@@ -271,7 +274,7 @@ function load(name, { lang, speakNow = false } = {}) {
       }
       shown = spreadWords(segments);
     }
-    return { id, key: `${prefix}${id}`, ...plan[id], steps, shown, narration, audio, props: path.join(work, `${id}.json`), values: { profile: plan.profile, highlights, steps, source: { width: plan.source.width, height: plan.source.height }, keeps, zooms, focus, redactions: plan.privacy.redactions, captions: shown } };
+    return { id, key: lang ? `${lang}-${id}` : id, ...plan[id], steps, shown, narration, audio, props: path.join(work, `${id}.json`), values: { profile: plan.profile, highlights, steps, source: { width: plan.source.width, height: plan.source.height }, keeps, zooms, focus, redactions: plan.privacy.redactions, captions: shown } };
   });
   for (const f of formats) save(f.props, f.values);
   if (music || dubbed) extra.push("audio code", sha256File(path.join(root, "scripts/audio.mjs")));
@@ -285,10 +288,10 @@ function load(name, { lang, speakNow = false } = {}) {
     }
     run(path.join(root, "node_modules/.bin/remotion"), [command, bundled, format.id, file, `--props=${format.props}`, ...args], command === "render" ? "inherit" : undefined);
   };
-  return { name, lang, prefix, out, plan, captions, localized, music, hash, formats, remotion };
+  return { name, lang, out, mine, plan, captions, localized, music, hash, formats, remotion };
 }
 
-const sheetHashes = (out, prefix, formats) => [out(`${prefix}review.md`), ...formats.map((f) => out(`check-${f.key}.jpg`))].map((f) => (fs.existsSync(f) ? sha256File(f) : "missing")).join();
+const sheetHashes = (mine, formats) => [mine("review.md"), ...formats.map((f) => mine(`check-${f.id}.jpg`))].map((f) => (fs.existsSync(f) ? sha256File(f) : "missing")).join();
 
 /** The translation beside the original, so a person can compare them before approving. */
 function describeScript(name, localized, formats) {
@@ -298,16 +301,14 @@ function describeScript(name, localized, formats) {
     const lost = lostTerms(localized[f.id].segments, projectTerms(language));
     return `\n## ${f.id}\n\n${f.narration ? `Listen to ${f.narration}\n\n` : ""}`
       + `${lost.length ? `### Check these technical terms\n${lost.map((s) => `- ${s}`).join("\n")}\n\n` : ""}`
-      + `### Step headers\n${localized[f.id].steps.map((t, i) => `- ${f.steps[i].start}s: ${t}`).join("\n") || "None."}\n\n`
+      + `### Step headers\n${localized[f.id].steps.map((t, i) => `- ${f.steps[i].start}s: "${t.source}" -> "${t.text}"`).join("\n") || "None."}\n\n`
       + `### Text\n${localized[f.id].segments.map((s) => `- ${s.start}s "${s.source}" -> "${s.text}"`).join("\n") || "None."}\n`;
   }).join("")}`;
 }
 
 function check(name, { lang } = {}) {
-  const prefix = lang ? `${lang}-` : "";
-  fs.rmSync(path.join(results, `${videoName(name)}-${prefix}check.json`), { force: true }); // an interrupted check does not count
-  const { out, plan, captions, localized, hash, formats, remotion } = load(name, { lang, speakNow: true });
-  save(out(`${prefix}review.md`), localized ? `${describeScript(name, localized, formats)}\n---\n\n${describePlan(name, plan)}` : describePlan(name, plan) + narration(captions)
+  const { out, mine, plan, captions, localized, hash, formats, remotion } = load(name, { lang, speakNow: true });
+  save(mine("review.md"), localized ? `${describeScript(name, localized, formats)}\n---\n\n${describePlan(name, plan)}` : describePlan(name, plan) + narration(captions)
     + formats.filter((f) => plan[f.id].captions).map((f) => narration(plan[f.id].captions, `${f.id} only`)).join(""));
   for (const f of formats) {
     // The middle of every kept part, focus area, zoom, highlight, step, hidden area and finding, and just outside each hidden area.
@@ -317,13 +318,13 @@ function check(name, { lang } = {}) {
     console.log(`${f.id}: making ${frames.length} still frames`);
     frames.forEach((n, i) => remotion("still", f, path.join(work, `${f.id}-${String(i).padStart(3, "0")}.png`), `--frame=${n}`));
     const columns = Math.min(frames.length, f.id === "portrait" ? 4 : 2);
-    ffmpeg("-i", path.join(work, `${f.id}-%03d.png`), "-vf", `scale=${f.id === "portrait" ? 540 : 960}:-2,tile=${columns}x${Math.ceil(frames.length / columns)}:padding=12:color=gray`, "-frames:v", "1", "-q:v", "2", fresh(out(`check-${f.key}.jpg`)));
+    ffmpeg("-i", path.join(work, `${f.id}-%03d.png`), "-vf", `scale=${f.id === "portrait" ? 540 : 960}:-2,tile=${columns}x${Math.ceil(frames.length / columns)}:padding=12:color=gray`, "-frames:v", "1", "-q:v", "2", fresh(mine(`check-${f.id}.jpg`)));
   }
-  save(out(`${prefix}check.json`), { hash, sheets: sheetHashes(out, prefix, formats) });
+  save(mine("check.json"), { hash, sheets: sheetHashes(mine, formats) });
   const open = openPrivacyIssues(plan);
-  console.log(`The plan is valid. Look at ${formats.map((f) => out(`check-${f.key}.jpg`)).join(" and ")}`);
+  console.log(`The plan is valid. Look at ${formats.map((f) => mine(`check-${f.id}.jpg`)).join(" and ")}`);
   if (localized) {
-    console.log(`Read ${out(`${prefix}review.md`)}${formats.some((f) => f.narration) ? ` and listen to ${formats.map((f) => f.narration).join(" and ")}` : ""}`);
+    console.log(`Read ${mine("review.md")}${formats.some((f) => f.narration) ? ` and listen to ${formats.map((f) => f.narration).join(" and ")}` : ""}`);
     if (localized.voice.provider === "say") console.log(`Note: ${SAY_LICENSE}`);
     for (const f of formats) for (const t of lostTerms(localized[f.id].segments, projectTerms(lang))) console.log(`Note: ${f.id} ${t}`);
   }
@@ -335,37 +336,37 @@ function check(name, { lang } = {}) {
 async function approve(name, { lang } = {}) {
   const blocked = approvalBlocker(process.env, process.stdin, process.stdout);
   if (blocked) throw new Error(blocked);
-  const { out, prefix, plan, localized, hash, formats } = load(name, { lang });
+  const { mine, plan, localized, hash, formats } = load(name, { lang });
   const open = openPrivacyIssues(plan);
   if (open.length) throw new Error(`the privacy review is not finished:\n${open.map((s) => `  - ${s}`).join("\n")}`);
-  const checked = readJson(out(`${prefix}check.json`));
-  if (checked?.hash !== hash || checked.sheets !== sheetHashes(out, prefix, formats)) throw new Error("the plan or its check frames changed since the last check. Run check again and look at the new frames");
-  console.log(`${localized ? describeScript(name, localized, formats) : describePlan(name, plan)}\nFrames: ${formats.map((f) => out(`check-${f.key}.jpg`)).join("\n        ")}\nNarration: ${out(`${prefix}review.md`)}\n`);
+  const checked = readJson(mine("check.json"));
+  if (checked?.hash !== hash || checked.sheets !== sheetHashes(mine, formats)) throw new Error("the plan or its check frames changed since the last check. Run check again and look at the new frames");
+  console.log(`${localized ? describeScript(name, localized, formats) : describePlan(name, plan)}\nFrames: ${formats.map((f) => mine(`check-${f.id}.jpg`)).join("\n        ")}\nNarration: ${mine("review.md")}\n`);
   const phrase = `approve ${hash.slice(0, 8)}`;
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await terminal.question(`Approving confirms that you looked at these frames and that nothing confidential is visible or spoken.\nType "${phrase}" to approve: `);
   terminal.close();
   if (answer.trim() !== phrase) throw new Error("not approved");
-  save(out(`${prefix}approval.json`), { hash, approvedAt: new Date().toISOString() });
+  save(mine("approval.json"), { hash, approvedAt: new Date().toISOString() });
   console.log("Approved. Any change to the recording, plan, captions or video template cancels this approval.");
 }
 
 function render(name, { lang, replace = false }) {
-  const { out, prefix, plan, music, hash, formats, remotion } = load(name, { lang });
-  const approval = readJson(out(`${prefix}approval.json`));
+  const { out, mine, plan, music, hash, formats, remotion } = load(name, { lang });
+  const approval = readJson(mine("approval.json"));
   if (!approval) throw new Error("this plan is not approved. A person has to run approve first");
   if (approval.hash !== hash) throw new Error("the recording, plan, captions or video template changed after approval. Run check, then a person has to approve again");
   let records = readJson(out("renders.json")) ?? {};
   const jobs = formats.map((f) => {
-    const files = { mp4: out(`${f.key}.mp4`), srt: out(`${f.key}.srt`) };
+    const files = { mp4: mine(`${f.id}.mp4`), srt: mine(`${f.id}.srt`) };
     return { f, files, state: outputState(files, records[f.key], hash) };
   });
   const blocked = jobs.filter((j) => j.state === "blocked").map((j) => j.f.key);
   if (blocked.length && !replace) throw new Error(`${blocked.join(" and ")} output already exists and is not from this approval, or was edited. Move it away, or use --replace`);
   for (const { f, files, state } of jobs) {
     if (state === "skip") { console.log(`${f.key}: already finished`); continue; }
-    f.partial = (label) => out(`${f.key}.${label}.partial.mp4`);
-    const partial = { mp4: out(`${f.key}.partial.mp4`), srt: out(`${f.key}.partial.srt`), raw: f.partial("raw") };
+    f.partial = (label) => mine(`${f.id}.${label}.partial.mp4`);
+    const partial = { mp4: mine(`${f.id}.partial.mp4`), srt: mine(`${f.id}.partial.srt`), raw: f.partial("raw") };
     partials.push(...Object.values(partial).map(fresh));
     save(partial.srt, serializeSrt({
       lines: captionPages(f.shown, PROFILES[plan.profile].captions[f.id].maxChars).map((p) => [{ text: p.text, startMs: p.startMs, endMs: p.endMs, timestampMs: null, confidence: null }]),
@@ -440,14 +441,15 @@ function localize(name, { lang, replace }) {
   const out = (file) => path.join(results, `${name}-${file}`);
   for (const f of ["edit.json", "captions.json", "job.json"]) if (!fs.existsSync(out(f))) throw new Error(`${out(f)} is missing. Run propose first`);
   partials.push(lock(out("lock")));
-  const target = out(`${lang}-script.json`);
+  const mine = versionFiles(name, lang);
+  const target = mine("script.json");
   if (fs.existsSync(target) && !replace) throw new Error(`${target} exists. Edit it, or use --replace to start again (the old one is kept as a backup)`);
   const edit = readJson(out("edit.json"));
   const { plan, captions } = parsePlan(edit, readJson(out("captions.json")), edit.source);
   const sourceLanguage = readJson(out("job.json")).lang;
   // The recording's own language keeps its own voice unless a voice was chosen.
   const voice = readVoices()[lang] ?? (lang === sourceLanguage ? { provider: "original", speed: 1 } : DEFAULT_VOICE[lang]);
-  if (fs.existsSync(target)) fs.renameSync(target, out(`${lang}-script-backup-${new Date().toISOString().replace(/\D/g, "").slice(0, 17)}.json`));
+  if (fs.existsSync(target)) fs.renameSync(target, mine(`script-backup-${new Date().toISOString().replace(/\D/g, "").slice(0, 17)}.json`));
   save(target, scriptSkeleton({ plan, captions, language: lang, sourceLanguage, voice }));
   console.log(`${lang === sourceLanguage ? "Check the text" : `Translate "text" and "steps" into ${LANGUAGE_NAMES[lang]}`} in ${target}\nThen: check ${name} --lang ${lang}`);
 }

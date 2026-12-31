@@ -49,9 +49,11 @@ test("a translation script follows the edit and must be complete", () => {
   assert.deepEqual(script.landscape.segments.map((s) => [s.start, s.source, s.text]), [[0.5, "Run kubectl.", ""], [5, "Done.", ""]]);
   const read = () => parseScript(script, { plan, captions, language: "vi" });
   assert.throws(read, /not translated yet/);
-  script.landscape.steps = ["Triển khai"];
+  script.landscape.steps[0].text = "Triển khai";
   script.landscape.segments.forEach((s, i) => { s.text = ["Chạy kubectl.", "Xong."][i]; });
   assert.ok(read());
+  const retitled = { ...plan, landscape: { ...plan.landscape, steps: [{ start: 0, title: "Roll back" }] } };
+  assert.throws(() => parseScript(script, { plan: retitled, captions, language: "vi" }), /other step titles/);
   assert.throws(() => parseScript(script, { plan: { ...plan, landscape: { ...plan.landscape, keeps: [[0, 10]] } }, captions, language: "vi" }), /changed since/);
   assert.equal(scriptSkeleton({ plan, captions, language: "en", sourceLanguage: "en" }).landscape.segments[1].text, "Done.");
 });

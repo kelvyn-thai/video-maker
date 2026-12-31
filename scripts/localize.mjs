@@ -15,14 +15,14 @@ const sentences = (captions, keeps) => captionPages(remapCaptions(captions, keep
 export function scriptSkeleton({ plan, captions, language, sourceLanguage, voice }) {
   const same = language === sourceLanguage;
   const part = (f) => f && {
-    steps: f.steps.map((s) => (same ? s.title : "")),
+    steps: f.steps.map((s) => ({ source: s.title, text: same ? s.title : "" })),
     segments: sentences(f.captions ?? captions, f.keeps).map((s) => ({ ...s, text: same ? s.source : "" })),
   };
   return { language, voice, landscape: part(plan.landscape), portrait: part(plan.portrait) ?? null };
 }
 
 const partShape = z.strictObject({
-  steps: z.array(z.string().trim().min(1, "not translated yet").max(40)),
+  steps: z.array(z.strictObject({ source: z.string(), text: z.string().trim().min(1, "not translated yet").max(40) })),
   segments: z.array(z.strictObject({ start: z.number(), end: z.number(), source: z.string(), text: z.string().trim().min(1, "not translated yet") })),
 });
 const scriptShape = z.strictObject({ language: z.enum(["en", "vi"]), voice: voiceShape, landscape: partShape, portrait: partShape.nullable() });
@@ -38,7 +38,9 @@ export function parseScript(value, { plan, captions, language }) {
       const f = plan[id];
       if (!f !== !script[id]) problems.push(`${id}: the edit ${f ? "has" : "has no"} this video`);
       if (!f || !script[id]) continue;
-      if (script[id].steps.length !== f.steps.length) problems.push(`${id}.steps: needs ${f.steps.length} titles`);
+      if (JSON.stringify(script[id].steps.map((s) => s.source)) !== JSON.stringify(f.steps.map((s) => s.title))) {
+        problems.push(`${id}.steps: the edit has other step titles now. Run localize again with --replace`);
+      }
       const spoken = (list) => JSON.stringify(list.map((s) => [s.start, s.end, s.source]));
       if (spoken(script[id].segments) !== spoken(sentences(f.captions ?? captions, f.keeps))) {
         problems.push(`${id}.segments: the cuts or the transcript changed since this script was made. Run localize again with --replace`);

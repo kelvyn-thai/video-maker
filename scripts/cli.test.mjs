@@ -82,15 +82,21 @@ test("the command line, end to end without approval", { skip }, async (t) => {
     refused(["check", "moving", "--lang", "vi"], /Run localize first/);
     assert.equal(cli(["localize", "moving", "--lang", "vi"]).status, 0);
     refused(["localize", "moving", "--lang", "vi"], /exists\. Edit it/);
-    const script = JSON.parse(fs.readFileSync(result("moving-vi-script.json"), "utf8"));
+    const script = JSON.parse(fs.readFileSync(result("moving.vi-script.json"), "utf8"));
     assert.equal(script.voice.voice, "Linh");
-    script.landscape.steps = ["not in the edit"];
-    fs.writeFileSync(result("moving-vi-script.json"), JSON.stringify(script));
-    refused(["check", "moving", "--lang", "vi"], /needs 0 titles/);
+    script.landscape.steps = [{ source: "not in the edit", text: "x" }];
+    fs.writeFileSync(result("moving.vi-script.json"), JSON.stringify(script));
+    refused(["check", "moving", "--lang", "vi"], /other step titles/);
     refused(["approve", "moving", "--lang", "vi"], /AI agent/, { CLAUDECODE: "1" });
     refused(["render", "moving", "--lang", "xx"], /--lang must be/);
     assert.equal(cli(["localize", "moving", "--lang", "en"]).status, 0);
-    assert.equal(JSON.parse(fs.readFileSync(result("moving-en-script.json"), "utf8")).voice.provider, "original");
+    assert.equal(JSON.parse(fs.readFileSync(result("moving.en-script.json"), "utf8")).voice.provider, "original");
+  });
+  await t.test("a refused check leaves the last check in place", () => {
+    fs.writeFileSync(result("moving-check.json"), "{}");
+    refused(["check", "moving.mp4"], /not a video name/);
+    refused(["check", "moving", "--lang", "xx"], /--lang must be/);
+    assert.ok(fs.existsSync(result("moving-check.json")));
   });
   await t.test("the built-in music is made once, and a saved voice is reused", () => {
     assert.equal(cli(["music"]).status, 0);
