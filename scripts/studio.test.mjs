@@ -40,9 +40,10 @@ test("wrong input is refused before anything is made", () => {
 test("a render is measured, kept, and only changed scenes are drawn again", () => {
   fs.mkdirSync(at("music"), { recursive: true });
   ffmpeg("-f", "lavfi", "-i", "sine=440:d=2", at("music/a.wav"));
-  ffmpeg("-f", "lavfi", "-i", "sine=660:d=2", at("music/b.wav"));
-  const track = (id) => ({ id, file: `${id === "test" ? "a" : "b"}.wav`, title: id, source: "test", license: "test", loop: true });
-  fs.writeFileSync(at("music/catalog.json"), JSON.stringify({ tracks: [track("test"), track("other")] }));
+  ffmpeg("-f", "lavfi", "-i", "sine=660:d=14", at("music/b.wav"));
+  const track = (id, loop = true) => ({ id, file: `${id === "test" ? "a" : "b"}.wav`, title: id, source: "test", license: "test", loop });
+  const catalog = (loop) => fs.writeFileSync(at("music/catalog.json"), JSON.stringify({ tracks: [track("test"), track("other", loop)] }));
+  catalog(true);
   write(board);
   const output = at("results/demo.vi-tiktok-preview.mp4");
 
@@ -62,6 +63,11 @@ test("a render is measured, kept, and only changed scenes are drawn again", () =
   write({ ...board, music: { track: "other" } });
   assert.equal(drawn(studio("render", "demo", "--preview")), 0, "other music redraws no picture");
   assert.notEqual(sha256File(output), made, "but the video has the new music");
+  const mixes = () => fs.readdirSync(at("cache")).filter((f) => f.startsWith("mix-")).length;
+  const before = mixes();
+  catalog(false);
+  studio("render", "demo", "--preview");
+  assert.equal(mixes(), before + 1, "a track that now has to be made into a loop is mixed again");
 
   // As after an interrupted run: one scene is missing, and an unfinished file is left behind.
   const scenes = fs.readdirSync(at("cache")).filter((f) => f.startsWith("scene-"));
@@ -72,8 +78,14 @@ test("a render is measured, kept, and only changed scenes are drawn again", () =
   write({ ...board, scenes: [board.scenes[0], { ...board.scenes[1], title: "Ba bước" }] });
   assert.equal(drawn(studio("render", "demo", "--preview")), 1, "one changed scene is drawn");
 
+  const judged = [{ topic: "hook", score: 4, why: "test", by: "test", file: path.basename(output), sha256: sha256File(output) }];
+  fs.writeFileSync(at("results/demo-judgment.json"), JSON.stringify(judged));
+  const reported = () => { studio("render", "demo", "--preview", "--platform", "linkedin"); const r = JSON.parse(fs.readFileSync(at("results/demo-report.json"), "utf8")); return [r.files.length, r.judgments.length]; };
+  assert.deepEqual(reported(), [2, 1], "the review of another version stays");
+
   fs.appendFileSync(output, "edited");
   refused(["render", "demo", "--preview"], /was not made by this command, or was edited/);
+  assert.deepEqual(reported(), [1, 0], "but not after that video was edited");
 });
 
 test("every kind of scene fits on every platform, in both languages", () => {

@@ -202,7 +202,7 @@ function sound({ board }, { scenes, voice }, lang, music) {
     if (board.sfx) sounds.push(...cues(scene, lang, time, i === 0).map((c) => ({ ...c, at: at + c.at })));
     at += time.frames / FPS;
   });
-  const key = sha256(JSON.stringify([3, total, placed, files.map((f) => path.basename(f)), sounds, music && [sha256File(music.path), board.music.below], sha256File(path.join(root, "scripts/sound.mjs")), sha256File(path.join(root, "scripts/audio.mjs"))])).slice(0, 32);
+  const key = sha256(JSON.stringify([3, total, placed, files.map((f) => path.basename(f)), sounds, music && [sha256File(music.track), board.music.below], sha256File(path.join(root, "scripts/sound.mjs")), sha256File(path.join(root, "scripts/audio.mjs"))])).slice(0, 32);
   const mixed = path.join(cache, `mix-${key}.wav`);
   if (fs.existsSync(mixed)) return { file: mixed, made: false };
   const narration = path.join(work, "narration.wav");
@@ -319,9 +319,10 @@ async function render(id, options) {
 
   const voices = languages.map((lang) => ({ lang, voice: `${board.voices[lang]?.provider} ${board.voices[lang]?.voice}`, sentences: spoken[lang].takes.length, again: spoken[lang].takes.filter((t) => t.tries > 1).length, different: spoken[lang].takes.filter((t) => t.off > LIMIT).map(({ text, heard, off }) => ({ text, heard, off })) }));
   // Reviews of other versions of this storyboard stay in the report. A judgment belongs to the exact file that was judged.
+  const intact = (name = "") => { const file = path.join(results, name); return Boolean(name) && fs.existsSync(file) && record[name.replace(/\.mp4$/, "")] === sha256File(file); };
   const old = readJson(path.join(results, `${id}-report.json`));
-  const files = [...(old?.files ?? []).filter((f) => !reviews.some((r) => r.file === f.file) && fs.existsSync(path.join(results, f.file))), ...reviews];
-  const judgments = (readJson(path.join(results, `${id}-judgment.json`)) ?? []).filter((j) => j.sha256 === record[j.file?.replace(/\.mp4$/, "")]);
+  const files = [...(old?.files ?? []).filter((f) => !reviews.some((r) => r.file === f.file) && intact(f.file)), ...reviews];
+  const judgments = (readJson(path.join(results, `${id}-judgment.json`)) ?? []).filter((j) => intact(j.file) && j.sha256 === record[j.file.replace(/\.mp4$/, "")]);
   save(path.join(results, `${id}-report.json`), { title: inLanguage(board.title, languages[0]), files, voices, times, judgments });
   save(path.join(results, `${id}-report.md`), describeReview(inLanguage(board.title, languages[0]), files, { voices, judgments, times }));
   console.log(`Report: ${path.join(results, `${id}-report.md`)}\n${times.join("\n")}`);
