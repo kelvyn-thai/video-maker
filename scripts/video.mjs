@@ -6,10 +6,9 @@
 // render <name> [--replace]    -> results/<name>-{landscape,portrait}.{mp4,srt}, only for an approved, unchanged plan
 // music                        -> adds the built-in tracks to music/ and lists the library
 // voices [--lang en|vi]        -> lists narration voices
-// preview --lang en|vi [--provider say|piper] [--voice V] [--speed N] [--save]  -> a short sample, --save keeps the choice
+// preview --lang en|vi [--provider say|piper|magpie] [--voice V] [--speed N] [--save]  -> a short sample, --save keeps the choice
 // localize <name> --lang en|vi [--replace] -> results/<name>.<lang>-script.json, to translate
 // check, approve, render <name> --lang en|vi -> the same steps for that language version, with its own approval
-import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -20,13 +19,14 @@ import { PROFILES } from "../src/profiles.js";
 import { captionPages, FORMATS, FPS, intersectRanges, keepsFromSilences, outputFrame, remapCaptions, timeWords, totalFrames } from "../src/timeline.js";
 import { describePlan, openPrivacyIssues, parsePlan } from "../src/plan.js";
 import { doctor } from "./doctor.mjs";
-import { DEFAULT_VOICE, findTrack, finish, fitNarration, narrationArgs, PIPER_VOICES, prepareMusic, readCatalog, SAY_LICENSE, speak, voiceShape } from "./audio.mjs";
+import { DEFAULT_VOICE, findTrack, finish, fitNarration, MAGPIE, MAGPIE_VOICES, narrationArgs, PIPER_VOICES, prepareMusic, readCatalog, SAY_LICENSE, speak, voiceShape } from "./audio.mjs";
+import { analyse, FFMPEG, ffmpeg, loudness, noiseFloor, normalize, probe, rangesIn, run, silenceLevel } from "./ffmpeg.mjs";
 import { LANGUAGE_NAMES, lostTerms, parseScript, scriptSkeleton, spreadWords } from "./localize.mjs";
 import { makeMusic } from "./make-music.mjs";
+import { spokenText } from "./spoken.mjs";
 import { approvalBlocker, approvalHash, audioNotes, fresh, lock, outputState, rawFile, readJson, save, sha256, sha256File, videoName } from "./media.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const FFMPEG = process.env.FFMPEG_DIR ?? "/opt/homebrew/opt/ffmpeg-full/bin";
 const MODEL = process.env.WHISPER_MODEL ?? path.join(os.homedir(), ".cache/whisper.cpp/ggml-large-v3-turbo.bin");
 const LANGUAGES = { en: "eng.txt", vi: "vi.txt" }; // names whisper tends to mishear
 const library = path.resolve(process.env.VIDEO_MAKER_MEDIA ?? path.join(os.homedir(), "Documents/video-maker"));
@@ -38,52 +38,6 @@ const partials = []; // the lock and half-written results, removed however this 
 process.on("exit", () => [work, ...partials.toReversed()].forEach((f) => fs.rmSync(f, { recursive: true, force: true })));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1)); // so that the cleanup above runs
 
-function run(cmd, args, stdio = ["ignore", "pipe", "pipe"]) {
-  try {
-    return execFileSync(cmd, args, { cwd: root, stdio, maxBuffer: 1 << 28 })?.toString();
-  } catch (e) {
-    const why = e.code === "ENOENT" ? "it is not installed. Run: npm run doctor" : (e.stderr?.toString().trim().split("\n").slice(-6).join("\n") || e.message);
-    throw new Error(`${path.basename(cmd)} failed: ${why}`);
-  }
-}
-const ffmpeg = (...args) => run(`${FFMPEG}/ffmpeg`, ["-y", ...args]);
-/** Run an analysis filter and return ffmpeg's log, which is where the filter reports. */
-function analyse(args) {
-  const { status, stderr, error } = spawnSync(`${FFMPEG}/ffmpeg`, [...args, "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 28 });
-  if (error || status !== 0) throw new Error(`ffmpeg analysis failed: ${error?.message ?? stderr.slice(-2000)}`);
-  return stderr;
-}
-const TARGET = "loudnorm=I=-14:TP=-1.5:LRA=11"; // the usual level for online video; YouTube publishes no exact number
-/** Loudness of a file's sound, or null without an audio track. Silence measures -Infinity. */
-function loudness(file) {
-  if (!probe(file, false).hasAudio) return null;
-  const log = analyse(["-i", file, "-vn", "-af", `${TARGET}:print_format=json`]);
-  const values = JSON.parse(log.slice(log.lastIndexOf("{"), log.lastIndexOf("}") + 1));
-  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v === "-inf" ? -Infinity : Number(v)]));
-}
-/** Bring a rendered video to the target level without touching its picture. */
-function normalize(id, file, output) {
-  const m = loudness(file);
-  if (!m || !(m.input_i > -70)) { console.log(`${id}: no sound to level`); return false; }
-  ffmpeg("-i", file, "-c:v", "copy", "-af", `${TARGET}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`,
-    "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output);
-  const after = loudness(output);
-  console.log(`${id}: sound went from ${m.input_i} to ${after.input_i} LUFS, peak ${after.input_tp} dBTP`);
-  if (Math.abs(after.input_i + 14) > 1 || after.input_tp > -1) console.log(`${id}: note: that is outside the target of -14 LUFS and -1 dBTP, so listen to it`);
-  return true;
-}
-const rangesIn = (log, kind, duration) => {
-  const times = (edge) => [...log.matchAll(new RegExp(`${kind}_${edge}: (-?[\\d.]+)`, "g"))].map((m) => Number(m[1]));
-  const ends = times("end");
-  return times("start").map((s, i) => [Math.max(0, s), ends[i] ?? duration]);
-};
-function probe(file, needsVideo = true) {
-  const { streams, format } = JSON.parse(run(`${FFMPEG}/ffprobe`, ["-v", "error", "-show_streams", "-show_format", "-of", "json", file]));
-  const v = streams.find((s) => s.codec_type === "video");
-  if (!v && needsVideo) throw new Error(`${file} has no video`);
-  return { width: v?.width, height: v?.height, duration: Number(v?.duration ?? format.duration), frames: Number(v?.nb_frames), hasAudio: streams.some((s) => s.codec_type === "audio") };
-}
-
 function transcribe(input, lang, silences, pauses, duration) {
   const wav = path.join(work, "audio.wav");
   ffmpeg("-i", input, "-ar", "16000", "-ac", "1", wav);
@@ -94,7 +48,8 @@ function transcribe(input, lang, silences, pauses, duration) {
     const part = path.join(work, "part.wav");
     ffmpeg("-ss", String(from), "-to", String(to), "-i", wav, part);
     fs.rmSync(path.join(work, "words.json"), { force: true });
-    run("whisper-cli", ["-m", MODEL, "-f", part, "-l", lang, ...terms, "-ml", "1", "-sow", "-ojf", "-nfa", "-dtw", preset, "-of", path.join(work, "words")]);
+    // Without -mc 0 one misheard word can send whisper into a loop that fills minutes.
+    run("whisper-cli", ["-m", MODEL, "-f", part, "-l", lang, ...terms, "-mc", "0", "-ml", "1", "-sow", "-ojf", "-nfa", "-dtw", preset, "-of", path.join(work, "words")]);
     const heard = (s) => {
       const spoken = s.tokens.filter((k) => k.t_dtw >= 0 && /[\p{L}\p{N}]/u.test(k.text)).at(-1);
       return from + Math.min(spoken ? spoken.t_dtw / 100 : s.offsets.to / 1000, to - from);
@@ -138,8 +93,7 @@ function propose(target, { lang = "en", replace = false }) {
 
   console.log("2/4 Looking for silence and stillness");
   const level = loudness(input);
-  // Relative to the speech, so that a quiet microphone is not mistaken for silence.
-  const noise = level?.input_i > -70 ? Math.max(-60, Math.min(-35, level.input_i - 20)) : -35;
+  const noise = silenceLevel(level?.input_i, level ? noiseFloor(input) : -Infinity);
   const pauses = hasAudio ? rangesIn(analyse(["-i", input, "-vn", "-af", `silencedetect=noise=${noise}dB:d=0.25`]), "silence", duration) : [];
   const silences = pauses.filter(([a, b]) => b - a >= 1.2);
   // Cut a silence only where the picture is also still: quiet typing or a running command is content.
@@ -189,11 +143,15 @@ const readVoices = () => readJson(voicesFile) ?? {};
 const projectTerms = (lang) => fs.readFileSync(path.join(root, "languages", LANGUAGES[lang]), "utf8").split(",").map((t) => t.trim()).filter(Boolean);
 const srcHashes = () => fs.readdirSync(path.join(root, "src")).sort().map((f) => sha256File(path.join(root, "src", f))).join();
 
+/** Magpie reads plain words best: no digits, and names as they are said. The other voices read written text themselves. */
+const forVoice = ({ provider }, text, lang) => (provider === "magpie" ? spokenText(text, lang) : text);
+const defaultVoice = (lang) => (fs.existsSync(MAGPIE) ? { provider: "magpie", voice: "John", speed: 1 } : DEFAULT_VOICE[lang]);
+
 /** Speak every segment of one video and join them into one track. Returns the fitted segments. */
-function narrate(voice, segments, total, output) {
+function narrate(voice, lang, segments, total, output) {
   const files = segments.map((s, i) => {
     const file = path.join(work, `segment-${String(i).padStart(4, "0")}.wav`);
-    speak(voice, s.text, fresh(file), { ffmpeg, work });
+    speak({ ...voice, lang }, forVoice(voice, s.text, lang), fresh(file), { ffmpeg, work });
     return file;
   });
   const { fitted, tooLong } = fitNarration(segments, files.map((f) => probe(f, false).duration), voice.speed, total);
@@ -264,7 +222,7 @@ function load(name, { lang, speakNow = false } = {}) {
         const timing = mine(`${id}-narration.json`);
         if (speakNow) {
           console.log(`${id}: speaking ${segments.length} segments with ${localized.voice.voice}`);
-          save(timing, narrate(localized.voice, segments, +(totalFrames(keeps) / FPS).toFixed(3), narration));
+          save(timing, narrate(localized.voice, lang, segments, +(totalFrames(keeps) / FPS).toFixed(3), narration));
         }
         if (!fs.existsSync(narration) || !fs.existsSync(timing)) throw new Error(`the ${LANGUAGE_NAMES[lang]} narration is missing. Run check ${name} --lang ${lang}`);
         audio = snapshot(narration);
@@ -388,10 +346,10 @@ function render(name, { lang, replace = false }) {
   }
 }
 
-function music(_, { replace }) {
-  makeMusic(musicDir, { replace });
+async function music(_, { replace }) {
+  await makeMusic(musicDir, { replace });
   console.log(`\nLibrary in ${musicDir}:`);
-  for (const t of readCatalog(musicDir).tracks) console.log(`  ${t.id}  ${t.title}  (${t.license})`);
+  for (const t of readCatalog(musicDir).tracks) console.log(`  ${t.id}  ${t.title}${t.mood ? `, ${t.mood}` : ""}  (${t.license})`);
   console.log(`To use one, add "music": { "track": "sound-01" } to a video's edit.json. Leave it out for no music.`);
 }
 
@@ -406,6 +364,7 @@ function voices(_, { lang }) {
     for (const [, voice] of installed.matchAll(new RegExp(`^(.+?)\\s+${l}_[A-Z]{2}\\s+#`, "gm"))) console.log(`  say: ${voice}`);
     const piper = fs.existsSync(PIPER_VOICES) ? fs.readdirSync(PIPER_VOICES).filter((v) => v.startsWith(`${l}_`) && v.endsWith(".onnx")) : [];
     for (const v of piper) console.log(`  piper: ${v.slice(0, -5)}`);
+    console.log(fs.existsSync(MAGPIE) ? `  magpie: ${Object.keys(MAGPIE_VOICES).join(", ")}` : "  magpie: not installed, see docs/studio.md");
     if (!piper.length) console.log(`  piper: no ${l} voice in ${PIPER_VOICES}`);
   }
   console.log(`Note: ${SAY_LICENSE}`);
@@ -414,7 +373,7 @@ function voices(_, { lang }) {
 const SAMPLE = { en: "Hi everyone. Today we deploy to Kubernetes, and check the pods with kubectl.", vi: "Chào mọi người. Hôm nay chúng ta deploy lên Kubernetes, rồi kiểm tra các pod bằng kubectl." };
 function preview(_, { lang, provider, voice, speed, save: keep }) {
   if (!Object.hasOwn(SAMPLE, lang ?? "")) throw new Error(`preview needs --lang ${Object.keys(SAMPLE).join(" or ")}`);
-  const base = readVoices()[lang] ?? DEFAULT_VOICE[lang];
+  const base = readVoices()[lang] ?? defaultVoice(lang);
   const picked = { ...base, ...(provider && { provider }), ...(voice && { voice }), ...(speed && { speed: Number(speed) }) };
   if (picked.provider === "original") delete picked.voice;
   const parsed = voiceShape.safeParse(picked);
@@ -422,7 +381,7 @@ function preview(_, { lang, provider, voice, speed, save: keep }) {
   if (parsed.data.provider !== "original") {
     fs.mkdirSync(results, { recursive: true });
     const spoken = path.join(work, "preview.wav");
-    speak(parsed.data, SAMPLE[lang], spoken, { ffmpeg, work });
+    speak({ ...parsed.data, lang }, forVoice(parsed.data, SAMPLE[lang], lang), spoken, { ffmpeg, work });
     const output = path.join(results, `voice-preview-${lang}-${parsed.data.provider}-${videoName(parsed.data.voice)}.wav`);
     ffmpeg("-i", spoken, "-af", `atempo=${parsed.data.speed}`, fresh(output));
     console.log(`Listen: ${output}`);
@@ -448,7 +407,7 @@ function localize(name, { lang, replace }) {
   const { plan, captions } = parsePlan(edit, readJson(out("captions.json")), edit.source);
   const sourceLanguage = readJson(out("job.json")).lang;
   // The recording's own language keeps its own voice unless a voice was chosen.
-  const voice = readVoices()[lang] ?? (lang === sourceLanguage ? { provider: "original", speed: 1 } : DEFAULT_VOICE[lang]);
+  const voice = readVoices()[lang] ?? (lang === sourceLanguage ? { provider: "original", speed: 1 } : defaultVoice(lang));
   if (fs.existsSync(target)) fs.renameSync(target, mine(`script-backup-${new Date().toISOString().replace(/\D/g, "").slice(0, 17)}.json`));
   save(target, scriptSkeleton({ plan, captions, language: lang, sourceLanguage, voice }));
   console.log(`${lang === sourceLanguage ? "Check the text" : `Translate "text" and "steps" into ${LANGUAGE_NAMES[lang]}`} in ${target}\nThen: check ${name} --lang ${lang}`);

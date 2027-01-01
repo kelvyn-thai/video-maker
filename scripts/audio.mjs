@@ -9,10 +9,10 @@ import { z } from "zod";
 const words = z.string().trim().min(1);
 const catalogShape = z.strictObject({
   // A track without a source and a license cannot be used: only original or authorized music.
-  tracks: z.array(z.strictObject({ id: words, file: words, title: words, source: words, license: words, loop: z.boolean().default(false) })),
+  tracks: z.array(z.strictObject({ id: words, file: words, title: words, source: words, license: words, loop: z.boolean().default(false), mood: words.optional(), bpm: z.number().positive().optional() })),
 });
 export const voiceShape = z.strictObject({
-  provider: z.enum(["original", "say", "piper"]),
+  provider: z.enum(["original", "say", "piper", "magpie"]),
   voice: z.string().regex(/^[\p{L}\p{N} _().-]+$/u, "use only letters, digits, spaces and _ ( ) . -").optional(),
   speed: z.number().min(0.8).max(1.3).default(1),
 }).refine((v) => v.provider === "original" || v.voice, "this provider needs a \"voice\"");
@@ -21,6 +21,10 @@ export const DEFAULT_VOICE = { en: { provider: "say", voice: "Samantha", speed: 
 export const SAY_LICENSE = "macOS system voices are licensed for personal, non-commercial use only (macOS license, \"System Voices\"). Use another provider for monetized or commercial videos.";
 export const PIPER_VOICES = process.env.PIPER_VOICES ?? path.join(os.homedir(), ".cache/piper");
 const PIPER = process.env.PIPER ?? "piper";
+export const MAGPIE = process.env.MAGPIE ?? path.join(os.homedir(), ".cache/video-maker/nemo-speech/bin/nemo-speech");
+// By number, because the model file of version 0.4.0 has the names in the wrong order.
+export const MAGPIE_VOICES = { Aria: 0, Jason: 1, John: 2, Leo: 3, Sofia: 4 };
+export const MAGPIE_LANGUAGES = { en: "en-US", vi: "vi-VN" };
 
 export function readCatalog(musicDir) {
   const file = path.join(musicDir, "catalog.json");
@@ -33,7 +37,7 @@ export function readCatalog(musicDir) {
 /** The catalog entry and real path of a track. It must be a file inside the music folder. */
 export function findTrack(musicDir, id) {
   const { tracks } = readCatalog(musicDir);
-  const track = tracks.find((t) => t.id === id);
+  const track = tracks.find((t) => t.id === id) ?? tracks.find((t) => t.mood === id); // "sound-01" or "calm"
   if (!track) throw new Error(`music track "${id}" is not in ${musicDir}/catalog.json. Tracks: ${tracks.map((t) => t.id).join(", ") || "none, run: node scripts/video.mjs music"}`);
   const file = path.join(musicDir, track.file);
   if (!fs.existsSync(file) || !fs.realpathSync(file).startsWith(fs.realpathSync(musicDir) + path.sep)) throw new Error(`${track.file} of track "${id}" must be a file inside ${musicDir}`);
@@ -41,7 +45,7 @@ export function findTrack(musicDir, id) {
 }
 
 /** Speak text into a 48 kHz mono WAV. ffmpeg is the runner the caller already uses. */
-export function speak({ provider, voice }, text, output, { ffmpeg, work }) {
+export function speak({ provider, voice, lang, seed = 1 }, text, output, { ffmpeg, work }) {
   const raw = path.join(work, provider === "say" ? "speech.aiff" : "speech.wav");
   fs.rmSync(raw, { force: true });
   const run = (cmd, args) => {
@@ -55,6 +59,11 @@ export function speak({ provider, voice }, text, output, { ffmpeg, work }) {
     const script = path.join(work, "speech.txt"); // a file, so that text is never read as an option
     fs.writeFileSync(script, text);
     run("say", ["-v", voice, "-o", raw, "-f", script]);
+  } else if (provider === "magpie") {
+    if (!Object.hasOwn(MAGPIE_VOICES, voice)) throw new Error(`magpie has no voice "${voice}". Voices: ${Object.keys(MAGPIE_VOICES).join(", ")}`);
+    const script = path.join(work, "speech.txt");
+    fs.writeFileSync(script, text);
+    run(MAGPIE, ["synthesize", "--quiet", "-i", script, "--language", MAGPIE_LANGUAGES[lang], "--speaker", String(MAGPIE_VOICES[voice]), "--seed", String(seed), "-o", raw, "--force"]);
   } else {
     const model = path.join(PIPER_VOICES, `${voice}.onnx`);
     if (!fs.existsSync(model)) throw new Error(`the Piper voice ${model} is not downloaded, see docs/setup.md`);

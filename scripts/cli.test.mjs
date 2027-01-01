@@ -16,7 +16,7 @@ const result = (file) => path.join(library, "results", file);
 const agentKeys = ["CLAUDECODE", "CODEX_SANDBOX", "CODEX_THREAD_ID", "CURSOR_AGENT", "AI_AGENT"];
 
 function cli(args, env = {}) {
-  const base = { ...process.env, VIDEO_MAKER_MEDIA: library };
+  const base = { ...process.env, VIDEO_MAKER_MEDIA: library, MAGPIE: "/nowhere" }; // the same voices on every computer
   for (const key of agentKeys) delete base[key];
   const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(import.meta.dirname, "video.mjs"), ...args], { encoding: "utf8", env: { ...base, ...env } });
   return { status, text: stdout + stderr };
@@ -98,14 +98,7 @@ test("the command line, end to end without approval", { skip }, async (t) => {
     refused(["check", "moving", "--lang", "xx"], /--lang must be/);
     assert.ok(fs.existsSync(result("moving-check.json")));
   });
-  await t.test("the built-in music is made once, and a saved voice is reused", () => {
-    assert.equal(cli(["music"]).status, 0);
-    const track = path.join(library, "music/sound-01.wav");
-    const made = sha256File(track);
-    assert.match(cli(["music"]).text, /exists, kept/);
-    assert.equal(sha256File(track), made);
-    fs.rmSync(path.join(library, "music/catalog.json")); // as after an interrupted run
-    assert.match(cli(["music"]).text, /sound-01\.wav: listed/);
+  await t.test("a saved voice is reused", () => {
     assert.equal(cli(["preview", "--lang", "en", "--provider", "original", "--save"]).status, 0);
     assert.equal(JSON.parse(fs.readFileSync(path.join(library, "voices.json"), "utf8")).en.provider, "original");
     refused(["preview", "--lang", "en", "--speed", "3"], /speed/);

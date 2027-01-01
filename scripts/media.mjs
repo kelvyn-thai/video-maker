@@ -97,3 +97,14 @@ export function outputState(files, record, hash) {
   if (states.includes("other")) return "blocked";
   return states.every((s) => s === "done") ? "skip" : "render";
 }
+
+/** A delivered video of an approved edit, for use as footage. render records what it delivered, after the approval. */
+export function approvedVideo(results, name, format) {
+  const ask = `Only a person can approve it, in their own terminal: node scripts/video.mjs approve ${name}, then render ${name}`;
+  if (name !== videoName(name)) throw new Error(`"${name}" is not a video name`);
+  const record = readJson(path.join(results, `${name}-renders.json`))?.[format];
+  const file = path.join(results, `${name}-${format}.mp4`);
+  if (!record?.mp4 || !fs.existsSync(file)) throw new Error(`there is no approved ${format} video of "${name}", so its footage cannot be used. ${ask}`);
+  if (sha256File(file) !== record.mp4) throw new Error(`${name}-${format}.mp4 is not the file that was approved and rendered. ${ask}`);
+  return file;
+}

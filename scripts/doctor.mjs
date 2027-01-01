@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { PIPER_VOICES, readCatalog } from "./audio.mjs";
+import { MAGPIE, PIPER_VOICES, readCatalog } from "./audio.mjs";
 
 const MODEL_SHA1 = { "ggml-large-v3-turbo.bin": "4af2b29d7ec73d781377bfd1758ca957a807e941" };
 const output = (cmd, ...args) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26 }).toString();
@@ -84,6 +84,7 @@ export async function doctor({ root, library, FFMPEG, MODEL }) {
     need(/ en_US /.test(list) && / vi_VN /.test(list), "missing");
     return "English and Vietnamese (personal, non-commercial use only)";
   });
+  optional("Magpie voice", "see docs/studio.md. Without it, studio videos need another voice", () => output(MAGPIE, "--version").trim().split("\n")[0]);
   optional("Piper voices", "see docs/setup.md", () => {
     output(process.env.PIPER ?? "piper", "--help");
     const models = fs.readdirSync(PIPER_VOICES).filter((f) => f.endsWith(".onnx"));
