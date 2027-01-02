@@ -29,7 +29,7 @@ Mandatory whenever you create, recreate or edit a video. Go through the stages i
 | 7. Preview | A representative 15 to 20 s from the real source with the chosen direction, voice, music, animation, UI, subtitles and transitions. | The person approves it before full production. |
 | 8. Produce | The complete video in the requested languages and formats. Keep it technically accurate, keep original footage where appropriate, and fix rendering problems yourself. Never silently change an approved creative decision. | none |
 | 9. QA | Check the rendered output: accuracy, story, visual consistency, animation, voice, pronunciation, music balance, subtitle and audio sync, readability, demo clarity, mobile, privacy, defects. Fix what you find. Say which checks you could not run. | none |
-| 10. Deliver | Present it for review, take timestamped feedback, revise only what was asked and keep approved parts. | Never publish. |
+| 10. Deliver | Present it for review, take timestamped feedback, revise only what was asked and keep approved parts. | Never publish until Kelvyn has confirmed the platform and the account. |
 
 ### How to ask
 
@@ -61,7 +61,7 @@ Modern, clean, professional; premium developer-focused UI. Friendly educational 
 ## Never
 
 - Never run `approve`, write an `-approval.json` or `-renders.json` file yourself, or work around the approval check. Only the person approves an edit.
-- Never publish or upload a video.
+- Never publish or upload a video until Kelvyn has confirmed the platform and the account for that video. Approving an edit or a preview, a saved preference and automatic mode are not that confirmation.
 - Never clone a person's voice without their explicit authorization.
 - Never change, move or delete a file in `raw/`.
 - Never commit media, credentials or personal details. This repository is public.

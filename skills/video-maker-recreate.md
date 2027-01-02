@@ -42,4 +42,4 @@ Then give the person the paths, what was measured, what you judged yourself, and
 - a paid voice would be used.
 - a fact is missing that only the person knows. Leave it out if the video works without it.
 
-Never invent an experience, a number, a reason or a command's output. Never publish.
+Never invent an experience, a number, a reason or a command's output. Never publish until Kelvyn has confirmed the platform and the account for that video.
