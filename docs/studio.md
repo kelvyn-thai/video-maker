@@ -10,7 +10,7 @@ The studio turns one file, a storyboard, into finished videos: narration, animat
 
 ## Quick start
 
-In Claude Code: `/video-maker-recreate my-recording.mp4`, `/video-maker-create notes.md`, `/video-maker-repurpose my-recording.mp4`. The agent writes the storyboard, asks you to confirm the direction and a preview, renders it and looks at the result. Add `--auto` to skip the questions.
+In Claude Code: `/video-maker-recreate my-recording.mp4`, `/video-maker-create notes.md`, `/video-maker-repurpose my-recording.mp4`. The agent writes the storyboard, asks you to confirm the direction and a preview, renders it and looks at the result. Add `--auto` to one of these commands to skip the questions.
 
 By hand:
 

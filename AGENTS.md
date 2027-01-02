@@ -60,7 +60,7 @@ Modern, clean, professional; premium developer-focused UI. Friendly educational 
 
 ## Never
 
-- Never run `approve`, write an `-approval.json` file or work around the approval check. Only the person approves an edit.
+- Never run `approve`, write an `-approval.json` or `-renders.json` file yourself, or work around the approval check. Only the person approves an edit.
 - Never publish or upload a video.
 - Never clone a person's voice without their explicit authorization.
 - Never change, move or delete a file in `raw/`.

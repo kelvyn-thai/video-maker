@@ -12,11 +12,14 @@ const EN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eigh
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const VI = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
 
-/** A whole number from 0 to 999999999 in words. */
+/** A whole number below 1e12 in words. */
 export function numberWords(n, lang) {
-  if (n >= 1e6) {
-    const rest = n % 1e6;
-    return `${numberWords(Math.floor(n / 1e6), lang)} ${lang === "vi" ? "triệu" : "million"}${rest ? ` ${numberWords(rest, lang)}` : ""}`;
+  for (const [size, vi, en] of [[1e9, "tỷ", "billion"], [1e6, "triệu", "million"]]) if (n >= size) {
+    const rest = n % size;
+    const head = `${numberWords(Math.floor(n / size), lang)} ${lang === "vi" ? vi : en}`;
+    // "một triệu năm" alone is understood as 1.5 million, so the empty places are spoken.
+    const empty = lang === "vi" && rest < 1000 ? `không nghìn ${rest < 100 ? "không trăm " : ""}${rest < 10 ? "lẻ " : ""}` : "";
+    return rest ? `${head} ${empty}${numberWords(rest, lang)}` : head;
   }
   if (n >= 1000) {
     const rest = n % 1000;
@@ -51,9 +54,9 @@ export function spokenText(text, lang, dictionary = readDictionary(lang)) {
   const decimal = lang === "vi" ? /\d+(?:[.,]\d+)+/g : /\d+(?:\.\d+)+/g;
   return out
     .replace(grouped, (n) => n.replace(/[.,]/g, ""))
-    .replace(/(\d+)\s*[–-]\s*(\d+)/g, (_, a, b) => `${words(a)} ${lang === "vi" ? "đến" : "to"} ${words(b)}`)
+    .replace(/(?<=\d)\s*[–-]\s*(?=\d)/g, lang === "vi" ? " đến " : " to ")
     .replace(decimal, (n) => n.split(/[.,]/).map((part, i) => (i ? [...part].map(words).join(" ") : words(part))).join(lang === "vi" ? " phẩy " : " point "))
-    .replace(/\d+/g, (n) => (Number(n) < 1e9 ? words(n) : [...n].map(words).join(" ")))
+    .replace(/\d+/g, (n) => (Number(n) < 1e12 ? words(n) : [...n].map(words).join(" ")))
     .replace(/\s*%/g, lang === "vi" ? " phần trăm" : " percent")
     .replace(/\s*(→|->)\s*/g, ", ").replace(/\s*&\s*/g, lang === "vi" ? " và " : " and ")
     .replace(/\s+/g, " ").trim();

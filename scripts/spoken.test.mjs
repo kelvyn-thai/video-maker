@@ -20,6 +20,10 @@ test("thousands and decimals follow the language", () => {
   assert.equal(spokenText("1.000 pod, 12.500 đồng", "vi"), "một nghìn pod, mười hai nghìn năm trăm đồng");
   assert.equal(spokenText("3,5 phút, Kubernetes 1.33", "vi"), "ba phẩy năm phút, Kubernetes một phẩy ba ba");
   assert.equal(spokenText("1.500.000 đồng", "vi"), "một triệu năm trăm nghìn đồng");
+  assert.equal(spokenText("1.000.005 và 1.000.500", "vi"), "một triệu không nghìn không trăm lẻ năm và một triệu không nghìn năm trăm");
+  assert.equal(spokenText("2.000.000.000 đồng", "vi"), "hai tỷ đồng");
+  assert.equal(spokenText("3,5-4,5 phút, 1.000–2.000 pod", "vi"), "ba phẩy năm đến bốn phẩy năm phút, một nghìn đến hai nghìn pod");
+  assert.equal(spokenText("1.5-2.5 GB", "en"), "one point five to two point five GB");
   assert.equal(spokenText("1,000,000 pods, 1.125 GB", "en"), "one million pods, one point one two five GB");
   assert.equal(spokenText("1,234.56", "en"), "one thousand two hundred thirty-four point five six");
   assert.equal(spokenText("version 1.33.2", "en"), "version one point three three point two");

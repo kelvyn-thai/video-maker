@@ -11,7 +11,7 @@ The first real recording that went through the project: a 6:42 talk about passin
 | Pace | 95 words a minute |
 | Still picture | 96% of the time, up to 37 s at once |
 | Filler words found | 10 |
-| Private details on screen | several, all hidden by the editor |
+| Private details on screen | several. One was missed at first, see below |
 
 The content was good: a clear strategy, real commands and an honest story. The picture hardly moved, and the sound was about 16 dB too quiet.
 

@@ -33,7 +33,7 @@ export function rawFile(library, target) {
 
 /** Write a small file in one step, so an interrupted run never leaves half of it. */
 export function save(file, value) {
-  const partial = `${file}.partial`;
+  const partial = `${file}.${process.pid}.partial`; // the cache is shared by commands that run at the same time
   fs.rmSync(partial, { force: true });
   fs.writeFileSync(partial, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(partial, file);
