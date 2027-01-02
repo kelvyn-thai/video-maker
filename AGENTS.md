@@ -6,12 +6,13 @@ Rules for every AI agent that works in this repository.
 
 Anything that creates, recreates or edits a video also follows the Video production workflow below.
 
-- To edit a recording, follow `skills/video-edit.md`.
+- To make a new video from a recording, an idea or a text, follow `skills/video-maker-recreate.md`. It uses `skills/video-maker-storyboard.md`, `skills/video-maker-voice.md` and `skills/video-maker-quality-review.md`.
+- To edit a recording and keep it as it is, follow `skills/video-edit.md`.
 - To add a reference video, follow `skills/add-reference.md`.
 - To write a video script in Kelvyn's voice, follow `skills/video-maker-generate-video-script.md`.
-- To add or change background music, follow `skills/video-maker-background-music.md`.
+- To add or change background music or sound effects, follow `skills/video-maker-background-music.md`.
 - To make English and Vietnamese versions of an edited video, follow `skills/video-maker-multilingual.md`.
-- To check the setup, run `npm run doctor`. Setup, commands and the edit plan are in `docs/setup.md`.
+- To check the setup, run `npm run doctor`. Setup, commands and the edit plan are in `docs/setup.md`; the studio is in `docs/studio.md`.
 
 ## Video production workflow
 
@@ -41,12 +42,17 @@ Mandatory whenever you create, recreate or edit a video. Go through the stages i
 ### Approval and automatic mode
 
 - Automatic mode applies only when the person explicitly asks for it. It skips the creative guards (stages 2 to 7) using saved preferences and the defaults; state what you chose.
-- It never skips the terminal approval under Never. Each render, the preview included, needs the person's own `approve`, and any later change to the plan needs a new one, even for a QA fix.
-- Make the preview with the normal commands: shorten the keeps to 15 to 20 s (`portrait: null` or `allowAnyLength`), `check`, the person approves, `render`. Then restore the full plan, `check`, and they approve again.
+- It never skips the terminal approval under Never. Each render of an edited recording, the preview included, needs the person's own `approve`, and any later change to the plan needs a new one, even for a QA fix.
+- The studio has no `approve` command. There, the person's yes to the direction and to the preview (`render <id> --preview`) is the guard. It can show a recording only as `footage` from an approved video.
+- Make the preview of an edited recording with the normal commands: shorten the keeps to 15 to 20 s (`portrait: null` or `allowAnyLength`), `check`, the person approves, `render`. Then restore the full plan, `check`, and they approve again.
 
 ### What the tool can do today
 
-It can cut, zoom, outline one area, number step headers, show captions, hide areas, and add music and English or Vietnamese narration. It has one look (`ai-tools`) and hard cuts only. Motion graphics, kinetic typography, animated diagrams, cursor highlighting, transitions, sound effects and 3D are not built. Offer what exists, say plainly what doesn't, and ask before adding code or a dependency. Never present a mockup as a rendered result.
+- **The editor** (`scripts/video.mjs`) keeps a recording. It can cut, zoom, outline one area, number step headers, show captions, hide areas, and add music and English or Vietnamese narration. It has one look (`ai-tools`) and hard cuts only.
+- **The studio** (`scripts/studio.mjs`, `docs/studio.md`) draws a new video from a storyboard: ten kinds of animated scene (titles, numbers, terminals, code, diagrams and more) in three styles, with narration, captions, sound effects and music, for 9:16, 16:9 and 4:5.
+- **Not built:** cursor tracking or highlighting, 3D, noise reduction, and finding private text on screen by itself.
+
+Offer what exists, say plainly what doesn't, and ask before adding code or a dependency. Never present a mockup as a rendered result.
 
 ### Creative preferences
 
@@ -54,7 +60,7 @@ Modern, clean, professional; premium developer-focused UI. Friendly educational 
 
 ## Never
 
-- Never run `approve`, write an `-approval.json` file or work around the approval check. Only the person approves an edit.
+- Never run `approve`, write an `-approval.json` or `-renders.json` file yourself, or work around the approval check. Only the person approves an edit.
 - Never publish or upload a video.
 - Never clone a person's voice without their explicit authorization.
 - Never change, move or delete a file in `raw/`.
@@ -63,7 +69,7 @@ Modern, clean, professional; premium developer-focused UI. Friendly educational 
 
 ## Files
 
-- Keep folders flat: files directly inside a top-level folder, no subfolders (`.github/workflows/` is the exception GitHub requires).
-- Media lives in `~/Documents/video-maker/` (`sources/`, `raw/`, `results/`, `music/`).
-- `src/` holds the plan rules, timeline math, look and template. `scripts/` holds the commands and tests.
+- Keep folders flat: files directly inside a top-level folder, no subfolders (`.github/workflows/` and `.claude/commands/` are the exceptions that GitHub and Claude Code require).
+- Media lives in `~/Documents/video-maker/` (`sources/`, `raw/`, `results/`, `music/`, `projects/`, `voice/`, `cache/`).
+- `src/` holds the plan rules, timeline math, look and template. `studio/` holds the look and scenes of storyboard videos. `scripts/` holds the commands and tests.
 - Before finishing a code change, run `npm test` and `npm run typecheck`. A change in `src/` cancels existing approvals.

@@ -1,0 +1,19 @@
+# Cách giọng tiếng Việt đọc tên kỹ thuật: viết = đọc. Số và % do scripts/spoken.mjs xử lý.
+# Chỉ ghi những từ mà giọng đọc sai khi để nguyên. Kubernetes, GitHub, terminal, pod đã được nghe thử và đọc đúng.
+CKAD = xi cây ây đi
+CKA = xi cây ây
+kubectl = kiu bi con trôn
+CI/CD = xi ai xi đi
+YAML = da mồ
+JSON = chây sần
+API = ây pi ai
+AWS = ây đắp liu ét
+EKS = i cây ét
+Node.js = nốt giây ét
+Next.js = nếch giây ét
+PostgreSQL = pốt gờ rét kiu eo
+MySQL = mai ét kiu eo
+Killer.sh = kiu lơ seo
+K8s = Kubernetes
+LFS158 = eo ép ét một năm tám
+LFD259 = eo ép đi hai năm chín

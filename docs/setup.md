@@ -1,5 +1,7 @@
 # Setup and usage
 
+This page covers installation and the recording editor. For videos drawn from a storyboard, see [studio.md](studio.md).
+
 Tested on a MacBook Pro M2 (16 GB), macOS 26.6.2, Node 24.21.0. Node 24 to 26 is supported (`.node-version` holds the main one). Remotion needs macOS 15 or later.
 
 ## Install
@@ -66,7 +68,7 @@ Times are seconds in the recording. Positions and sizes are fractions of the pic
 
 ### Background music
 
-Optional, per video. `node scripts/video.mjs music` composes two original tracks into `~/Documents/video-maker/music/`. Add `"music": { "track": "sound-01" }` to `<name>-edit.json`; leave it out, or use `null`, for none. `below` (10 to 30, default 16) is how far under the narration it sits, and it drops further while someone speaks. It fades in over 2 s and out over 3 s. See `skills/video-maker-background-music.md`.
+Optional, per video. `node scripts/video.mjs music` composes four original tracks into `~/Documents/video-maker/music/`. Add `"music": { "track": "sound-01" }` to `<name>-edit.json`; leave it out, or use `null`, for none. `below` (10 to 30, default 16) is how far under the narration it sits, and it drops further while someone speaks. It fades in over 2 s and out over 3 s. See `skills/video-maker-background-music.md`.
 
 ### English and Vietnamese versions
 
@@ -76,6 +78,7 @@ Optional, after the edit is ready. `localize <name> --lang vi` writes `<name>.vi
 |---|---|---|
 | `original` | nothing | the recording's own sound; for the other language you get translated subtitles only |
 | `say` | macOS, with the Samantha and Linh voices | personal, non-commercial use only (macOS license, "System Voices") |
+| `magpie` | see [studio.md](studio.md). The default when it is installed | NVIDIA Open Model License: commercial use allowed |
 | `piper` | `uv tool install piper-tts`, and a voice `<voice>.onnx` with its `.onnx.json` in `~/.cache/piper/` | Piper is GPL-3.0; every voice has its own dataset license, so read its `MODEL_CARD`. Not tried against a real Piper install yet |
 
 Paid cloud voices are not included. OpenAI's Speech API models are [deprecated, with shutdown on 6 January 2027](https://developers.openai.com/api/docs/deprecations).
@@ -103,17 +106,20 @@ Folders are one level deep: files sit directly inside, with no subfolders. Media
 | `~/Documents/video-maker/raw/` | recordings before editing | no |
 | `~/Documents/video-maker/results/` | proposals and rendered videos | no |
 | `~/Documents/video-maker/music/` | background tracks and `catalog.json` | no |
+| `~/Documents/video-maker/projects/`, `voice/` | storyboards, and your own narration | no |
+| `~/Documents/video-maker/cache/` | finished sentences, scenes and mixes of the studio; safe to delete | no |
 | `~/Documents/video-maker/voices.json` | the saved voice for each language | no |
 | `src/`, `scripts/` | template, plan rules and look; commands and tests | yes |
+| `studio/` | storyboard rules, styles and scenes of the studio | yes |
 | `skills/` | project skills, one file each | yes |
-| `languages/` | `eng.txt`, `vi.txt`: names whisper should recognise | yes |
+| `languages/` | `eng.txt`, `vi.txt`: names whisper should recognise; `say-en.txt`, `say-vi.txt`: how names are spoken | yes |
 | `docs/` | documents | yes |
 
 ## Known limits
 
 - Zoom targets are chosen by hand or by the agent from the contact sheet. There is no click or cursor tracking.
 - A silent part is cut only when the picture is also still. Silent loading screens are kept and listed in the timeline, so cut those by hand.
-- Speech far quieter than the rest (about 20 dB) is treated as silence and is not transcribed.
+- Speech far quieter than the rest (about 20 dB) is treated as silence and is not transcribed. In a noisy recording the threshold is 16 dB above the noise.
 - Word times were within 0.11 s at the start and end of each spoken part in one synthetic English test. Real speech with noise or music is not measured yet.
 - The tool checks that a finding's time is covered by a hidden area, not that the area is in the right place. The check frames show that.
 - The privacy sheets show a frame every 5 s and one at each visible change, at most one per second. Something shown for less time can be missed.

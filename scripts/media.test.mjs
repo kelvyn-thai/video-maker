@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { approvalBlocker, approvalHash, audioNotes, fresh, lock, outputState, rawFile, save, sha256, sha256File, videoName } from "./media.mjs";
+import { approvalBlocker, approvalHash, approvedVideo, audioNotes, fresh, lock, outputState, rawFile, save, sha256, sha256File, videoName } from "./media.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "video-maker-test-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -89,4 +89,21 @@ test("sound problems are named", () => {
   assert.match(audioNotes({ input_i: -45, input_tp: -20 })[0], /very quiet/);
   assert.match(audioNotes({ input_i: -10, input_tp: 0.5 })[0], /distorted/);
   assert.deepEqual(audioNotes({ input_i: -17, input_tp: -2 }), []);
+});
+
+test("footage comes only from a video that render delivered, and only while it is unchanged", () => {
+  const results = path.join(dir, "results");
+  fs.mkdirSync(results);
+  const file = path.join(results, "demo-landscape.mp4");
+  assert.throws(() => approvedVideo(results, "demo", "landscape"), /no approved landscape video/);
+  fs.writeFileSync(file, "video");
+  assert.throws(() => approvedVideo(results, "demo", "landscape"), /no approved landscape video/, "a file alone proves nothing");
+  save(path.join(results, "demo-renders.json"), { landscape: { replacing: "h", mp4: sha256File(file) } });
+  assert.throws(() => approvedVideo(results, "demo", "landscape"), /no approved landscape video/, "an interrupted replacement proves nothing");
+  save(path.join(results, "demo-renders.json"), { landscape: { hash: "h", mp4: sha256File(file) } });
+  assert.deepEqual(approvedVideo(results, "demo", "landscape"), { file, sha256: sha256File(file) });
+  assert.throws(() => approvedVideo(results, "demo", "portrait"), /no approved portrait video/);
+  assert.throws(() => approvedVideo(results, "../demo", "landscape"), /not a video name/);
+  fs.writeFileSync(file, "other");
+  assert.throws(() => approvedVideo(results, "demo", "landscape"), /not the file that was approved/);
 });
