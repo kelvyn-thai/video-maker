@@ -13,6 +13,6 @@ Recordings are in `~/Documents/video-maker/raw/` and output goes to `~/Documents
 6. `node scripts/video.mjs check <name>`. Look at both `<name>-check-*.jpg` sheets: readable text, nothing important cut off, everything confidential covered. Fix and repeat.
 7. Show the person `<name>-review.md` and the sheets, and give them this command for their own terminal: `node scripts/video.mjs approve <name>`. Never run it yourself, write an approval file or work around the check. Any later edit needs a new check and a new approval.
 8. `node scripts/video.mjs render <name>`, then look at frames from both videos for readability, framing and privacy.
-9. Deliver the files. Never publish.
+9. Deliver the files. Never publish until Kelvyn has confirmed the platform and the account for that video.
 
 For Remotion code, read the skills fetched to `~/.cache/video-maker/remotion-skills/` and `references/profiles.md`.
