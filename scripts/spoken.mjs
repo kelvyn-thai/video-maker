@@ -12,8 +12,12 @@ const EN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eigh
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const VI = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
 
-/** A whole number from 0 to 999999 in words. */
+/** A whole number from 0 to 999999999 in words. */
 export function numberWords(n, lang) {
+  if (n >= 1e6) {
+    const rest = n % 1e6;
+    return `${numberWords(Math.floor(n / 1e6), lang)} ${lang === "vi" ? "triệu" : "million"}${rest ? ` ${numberWords(rest, lang)}` : ""}`;
+  }
   if (n >= 1000) {
     const rest = n % 1000;
     const head = `${numberWords(Math.floor(n / 1000), lang)} ${lang === "vi" ? "nghìn" : "thousand"}`;
@@ -42,11 +46,14 @@ export function spokenText(text, lang, dictionary = readDictionary(lang)) {
     out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(written)}(?![\\p{L}\\p{N}])`, "giu"), spoken);
   }
   const words = (n) => numberWords(Number(n), lang);
+  // 1,000 in English is 1.000 in Vietnamese, where a comma starts the decimals. Version numbers such as 1.33 stay decimals.
+  const grouped = lang === "vi" ? /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.]*\d)/g : /(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?!,?\d)/g;
+  const decimal = lang === "vi" ? /\d+(?:[.,]\d+)+/g : /\d+(?:\.\d+)+/g;
   return out
+    .replace(grouped, (n) => n.replace(/[.,]/g, ""))
     .replace(/(\d+)\s*[–-]\s*(\d+)/g, (_, a, b) => `${words(a)} ${lang === "vi" ? "đến" : "to"} ${words(b)}`)
-    .replace(/(\d+)\.(\d+)/g, (_, a, b) => `${words(a)} ${lang === "vi" ? "phẩy" : "point"} ${[...b].map(words).join(" ")}`)
-    .replace(/(\d{1,3}),(\d{3})(?!\d)/g, "$1$2")
-    .replace(/\d+/g, (n) => (Number(n) < 1e6 ? words(n) : [...n].map(words).join(" ")))
+    .replace(decimal, (n) => n.split(/[.,]/).map((part, i) => (i ? [...part].map(words).join(" ") : words(part))).join(lang === "vi" ? " phẩy " : " point "))
+    .replace(/\d+/g, (n) => (Number(n) < 1e9 ? words(n) : [...n].map(words).join(" ")))
     .replace(/\s*%/g, lang === "vi" ? " phần trăm" : " percent")
     .replace(/\s*(→|->)\s*/g, ", ").replace(/\s*&\s*/g, lang === "vi" ? " và " : " and ")
     .replace(/\s+/g, " ").trim();

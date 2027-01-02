@@ -83,6 +83,13 @@ test("a render is measured, kept, and only changed scenes are drawn again", () =
   const reported = () => { studio("render", "demo", "--preview", "--platform", "linkedin"); const r = JSON.parse(fs.readFileSync(at("results/demo-report.json"), "utf8")); return [r.files.length, r.judgments.length]; };
   assert.deepEqual(reported(), [2, 1], "the review of another version stays");
 
+  const captions = at("results/demo.vi-tiktok-preview.srt");
+  const written = fs.readFileSync(captions);
+  fs.writeFileSync(captions, "corrected by hand");
+  refused(["render", "demo", "--preview"], /\.srt exists and was not made by this command, or was edited/);
+  assert.equal(fs.readFileSync(captions, "utf8"), "corrected by hand");
+  fs.writeFileSync(captions, written);
+
   fs.appendFileSync(output, "edited");
   refused(["render", "demo", "--preview"], /was not made by this command, or was edited/);
   assert.deepEqual(reported(), [1, 0], "but not after that video was edited");
@@ -92,7 +99,7 @@ test("every kind of scene fits on every platform, in both languages", () => {
   // A delivered video, as render records it after a person approved the edit. This library is thrown away.
   fs.mkdirSync(at("results"), { recursive: true });
   ffmpeg("-f", "lavfi", "-i", "testsrc=s=640x360:r=30:d=3", "-pix_fmt", "yuv420p", at("results/talk-landscape.mp4"));
-  fs.writeFileSync(at("results/talk-renders.json"), JSON.stringify({ landscape: { mp4: sha256File(at("results/talk-landscape.mp4")) } }));
+  fs.writeFileSync(at("results/talk-renders.json"), JSON.stringify({ landscape: { hash: "approved", mp4: sha256File(at("results/talk-landscape.mp4")) } }));
   const t = (en, vi) => ({ en, vi });
   write({ ...board, music: null, voices: { en: { provider: "magpie", voice: "John" }, vi: { provider: "magpie", voice: "John" } }, scenes: [
     { id: "stat", kind: "stat", seconds: 1, title: t("Two *numbers*", "Hai *con số*"), items: [{ value: 96, suffix: "%", as: "ring", label: t("score", "điểm số"), mark: 66, markLabel: t("pass", "đậu") }, { value: 30, from: 120, max: 120, as: "timer", label: t("minutes left", "phút còn lại") }] },
@@ -113,7 +120,7 @@ test("every kind of scene fits on every platform, in both languages", () => {
 test("footage shows only the chosen part, and a video may be silent", () => {
   // One second each of red, green and blue. Only green is chosen, and the scene is longer than that.
   ffmpeg(...["red", "green", "blue"].flatMap((c) => ["-f", "lavfi", "-i", `color=${c}:s=640x360:r=30:d=1`]), "-filter_complex", "[0][1][2]concat=n=3,format=yuv420p", at("results/colors-landscape.mp4"));
-  fs.writeFileSync(at("results/colors-renders.json"), JSON.stringify({ landscape: { mp4: sha256File(at("results/colors-landscape.mp4")) } }));
+  fs.writeFileSync(at("results/colors-renders.json"), JSON.stringify({ landscape: { hash: "approved", mp4: sha256File(at("results/colors-landscape.mp4")) } }));
   write({ ...board, music: null, sfx: false, scenes: [{ id: "part", kind: "footage", seconds: 3, video: "colors", start: 1, end: 2 }] }, "colors");
   const r = studio("render", "colors", "--preview", "--platform", "youtube");
   assert.equal(r.status === 1, false, r.stderr);

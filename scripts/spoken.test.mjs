@@ -16,6 +16,16 @@ test("written text becomes spoken text, and captions keep theirs", () => {
   assert.equal(spokenText("kubectl on CKAD", "en"), "kube control on C K A D");
 });
 
+test("thousands and decimals follow the language", () => {
+  assert.equal(spokenText("1.000 pod, 12.500 đồng", "vi"), "một nghìn pod, mười hai nghìn năm trăm đồng");
+  assert.equal(spokenText("3,5 phút, Kubernetes 1.33", "vi"), "ba phẩy năm phút, Kubernetes một phẩy ba ba");
+  assert.equal(spokenText("1.500.000 đồng", "vi"), "một triệu năm trăm nghìn đồng");
+  assert.equal(spokenText("1,000,000 pods, 1.125 GB", "en"), "one million pods, one point one two five GB");
+  assert.equal(spokenText("1,234.56", "en"), "one thousand two hundred thirty-four point five six");
+  assert.equal(spokenText("version 1.33.2", "en"), "version one point three three point two");
+  assert.equal(spokenText("1, 2, 3", "vi"), "một, hai, ba");
+});
+
 test("a name is replaced only where it stands alone, and the longer name wins", () => {
   const dictionary = [["Node.js", "node J S"], ["CKAD", "C K A D"], ["CKA", "C K A"]];
   assert.equal(spokenText("CKAD, CKA. Node.js, mockaCKAb", "en", dictionary), "C K A D, C K A. node J S, mockaCKAb");

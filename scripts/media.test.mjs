@@ -98,8 +98,10 @@ test("footage comes only from a video that render delivered, and only while it i
   assert.throws(() => approvedVideo(results, "demo", "landscape"), /no approved landscape video/);
   fs.writeFileSync(file, "video");
   assert.throws(() => approvedVideo(results, "demo", "landscape"), /no approved landscape video/, "a file alone proves nothing");
-  save(path.join(results, "demo-renders.json"), { landscape: { mp4: sha256File(file) } });
-  assert.equal(approvedVideo(results, "demo", "landscape"), file);
+  save(path.join(results, "demo-renders.json"), { landscape: { replacing: "h", mp4: sha256File(file) } });
+  assert.throws(() => approvedVideo(results, "demo", "landscape"), /no approved landscape video/, "an interrupted replacement proves nothing");
+  save(path.join(results, "demo-renders.json"), { landscape: { hash: "h", mp4: sha256File(file) } });
+  assert.deepEqual(approvedVideo(results, "demo", "landscape"), { file, sha256: sha256File(file) });
   assert.throws(() => approvedVideo(results, "demo", "portrait"), /no approved portrait video/);
   assert.throws(() => approvedVideo(results, "../demo", "landscape"), /not a video name/);
   fs.writeFileSync(file, "other");

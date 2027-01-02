@@ -5,7 +5,7 @@ import { PLATFORMS, STYLES } from "./styles.js";
 export const LANGUAGES = ["en", "vi"];
 const words = z.string().trim().min(1);
 // One text for every language (a command, a file name), or one per language.
-const text = z.union([words, z.strictObject({ en: words.optional(), vi: words.optional() })]);
+const text = z.union([words, z.strictObject({ en: words.optional(), vi: words.optional() }).refine((t) => t.en || t.vi, "needs a text")]);
 const on = z.number().int().min(1).optional(); // appears with this sentence of the narration, 1 is the first
 const tone = z.enum(["accent", "second", "good", "warn"]).optional();
 
@@ -100,6 +100,7 @@ export function parseStoryboard(value, { languages = LANGUAGES, privateTerms = [
     for (const item of shown) if (item?.on > spoken) problems.push(`${name}: something appears with sentence ${item.on}, but there are only ${spoken}`);
     if (scene.kind === "flow") {
       const nodes = new Set(scene.nodes.map((n) => n.id));
+      if (nodes.size < scene.nodes.length) problems.push(`${name}: two nodes have the same id`);
       for (const e of scene.edges) for (const id of [e.from, e.to]) if (!nodes.has(id)) problems.push(`${name}: edge names "${id}", which is not a node`);
     }
     if (scene.kind === "footage" && scene.end <= scene.start) problems.push(`${name}: must end after it starts`);

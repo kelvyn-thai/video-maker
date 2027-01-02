@@ -11,7 +11,7 @@ The first real recording that went through the project: a 6:42 talk about passin
 | Pace | 95 words a minute |
 | Still picture | 96% of the time, up to 37 s at once |
 | Filler words found | 10 |
-| Private on screen | certificate ID, computer and user name, home folder |
+| Private details on screen | several, all hidden by the editor |
 
 The content was good: a clear strategy, real commands and an honest story. The picture hardly moved, and the sound was about 16 dB too quiet.
 
@@ -32,7 +32,7 @@ The narration is a synthetic voice (MagpieTTS, preset "John"), not the speaker's
 
 The same recording can also be kept and tidied with the editor: 23 pauses shortened (402 s to 382 s), six zooms, four step headers, corrected captions and hidden private areas. It is rendered only after a person approves it.
 
-Looking at frames was not enough to find everything private. The certificate ID appeared for one moment in a place that no hidden area covered. Searching sampled frames of a covered copy with text recognition found it. That search is not part of the tool yet.
+Looking at frames was not enough to find everything private. One detail appeared for a moment in a place that no hidden area covered. Searching sampled frames of a covered copy with text recognition found it. That search is not part of the tool yet.
 
 ## Time to render
 

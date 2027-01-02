@@ -10,7 +10,7 @@ The studio turns one file, a storyboard, into finished videos: narration, animat
 
 ## Quick start
 
-In Claude Code: `/video-maker-recreate my-recording.mp4`, `/video-maker-create notes.md`, `/video-maker-repurpose my-recording.mp4`. The agent writes the storyboard, renders it and looks at the result.
+In Claude Code: `/video-maker-recreate my-recording.mp4`, `/video-maker-create notes.md`, `/video-maker-repurpose my-recording.mp4`. The agent writes the storyboard, asks you to confirm the direction and a preview, renders it and looks at the result. Add `--auto` to skip the questions.
 
 By hand:
 
@@ -146,7 +146,7 @@ The layout audit runs in the browser on the finished frame of every scene, and s
 | `no approved landscape video` | the recording needs `check`, your `approve` and `render` first |
 | `the magpie voice cannot be used` | install it (above), or choose another provider |
 | `Listen to this vi sentence` | play the file; if a name is wrong, add it to `languages/say-vi.txt` |
-| `was not made by this command, or was edited` | move the file away, or add `--replace` |
+| `was not made by this command, or was edited` | move the video or its `.srt` away, or add `--replace`. Videos made before captions were checked need it once |
 | `less than 0.8 GB of disk space is free` | delete `cache/` in the media folder |
 | a render stands still after the Mac slept | stop it and run it again; finished scenes are kept. `caffeinate -i` prevents it |
 

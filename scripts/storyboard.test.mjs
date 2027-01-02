@@ -25,6 +25,7 @@ test("a claim needs a source, and a source is a link or a part of a recording", 
 test("languages stay equal, and a missing one is named", () => {
   refused(board([scene({ say: { en: ["One.", "Two."], vi: ["Một."] } })]), /2 en and 1 vi sentences/);
   refused(board([scene({ lines: [{ en: "Pod" }] })]), /has no vi text/);
+  refused(board([scene({ kind: "terminals", lines: undefined, windows: [{ title: "T", lines: [{ cmd: {} }] }] })]), /scenes\[0\] "one"/);
   parseStoryboard(board([scene({ lines: [{ en: "Pod" }], say: { en: ["A pod."] } })]), { languages: ["en"] });
   refused(board([scene({ say: { vi: ["Một pod."] } })]), /has no en narration/, { languages: ["en"] });
   refused(board(undefined, { voices: {} }), /voices\.en: choose a voice/);
@@ -33,6 +34,7 @@ test("languages stay equal, and a missing one is named", () => {
 test("nothing can appear with a sentence that does not exist, and edges need their nodes", () => {
   refused(board([scene({ kind: "steps", lines: undefined, title: "S", items: [{ label: "a", on: 2 }, { label: "b" }] })]), /sentence 2, but there are only 1/);
   refused(board([scene({ kind: "flow", lines: undefined, nodes: [{ id: "a", label: "a", col: 0, row: 0 }, { id: "b", label: "b", col: 1, row: 0 }], edges: [{ from: "a", to: "c" }] })]), /edge names "c"/);
+  refused(board([scene({ kind: "flow", lines: undefined, nodes: [{ id: "a", label: "a", col: 0, row: 0 }, { id: "a", label: "b", col: 1, row: 0 }], edges: [{ from: "a", to: "a" }] })]), /two nodes have the same id/);
   refused(board([scene({ kind: "footage", lines: undefined, video: "ckad", start: 5, end: 5 })]), /must end after it starts/);
 });
 

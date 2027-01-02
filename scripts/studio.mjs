@@ -99,11 +99,13 @@ async function startDrawing(board) {
   fs.mkdirSync(media, { recursive: true });
   const footage = {};
   for (const scene of board.scenes.filter((s) => s.kind === "footage")) {
-    const source = approvedVideo(results, scene.video, scene.format);
-    const { width, height, duration } = probe(source);
+    const approved = approvedVideo(results, scene.video, scene.format);
+    const file = `footage-${approved.sha256.slice(0, 16)}.mp4`;
+    const copy = path.join(media, file);
+    if (!fs.existsSync(copy)) fs.copyFileSync(approved.file, copy, fs.constants.COPYFILE_FICLONE);
+    if (sha256File(copy) !== approved.sha256) throw new Error(`${approved.file} changed while it was copied. Run this again`); // the copy is what is drawn
+    const { width, height, duration } = probe(copy);
     if (scene.end > duration) throw new Error(`scene "${scene.id}": ends at ${scene.end}s but the video is ${duration.toFixed(1)}s long`);
-    const file = `footage-${sha256File(source).slice(0, 16)}.mp4`;
-    if (!fs.existsSync(path.join(media, file))) fs.copyFileSync(source, path.join(media, file), fs.constants.COPYFILE_FICLONE);
     footage[scene.id] = { file, ratio: width / height };
   }
   const code = codeHash();
@@ -211,7 +213,7 @@ function sound({ board }, { scenes, voice }, lang, music) {
   const level = files.length ? loudness(narration).input_i : -16;
   const effects = sounds.length ? path.join(work, "effects.wav") : null;
   if (effects) writeEffects(sounds, total, effects);
-  const partial = `${mixed}.partial.wav`;
+  const partial = `${mixed}.${process.pid}.partial.wav`;
   partials.push(fresh(partial));
   ffmpeg(...mixSound({ voice: narration, voiceGain: -16 - level, effects, music: music?.track, musicGain: music ? -16 - board.music.below - music.level : 0, seconds: total }, partial));
   fs.renameSync(partial, mixed);
@@ -265,9 +267,9 @@ async function render(id, options) {
   const record = readJson(recordFile) ?? {};
   const outputs = languages.flatMap((lang) => platforms.map((platform) => ({ lang, platform, name: `${id}.${lang}-${platform}${ending}` })));
   // A file that this command did not make, or that someone edited, is never replaced silently.
-  for (const o of outputs) {
-    const file = path.join(results, `${o.name}.mp4`);
-    if (fs.existsSync(file) && record[o.name] !== sha256File(file) && !options.replace) throw new Error(`${file} exists and was not made by this command, or was edited. Move it away, or use --replace`);
+  for (const o of outputs) for (const [ext, key] of [[".mp4", o.name], [".srt", `${o.name}.srt`]]) {
+    const file = path.join(results, `${o.name}${ext}`);
+    if (fs.existsSync(file) && record[key] !== sha256File(file) && !options.replace) throw new Error(`${file} exists and was not made by this command, or was edited. Move it away, or use --replace`);
   }
   let music = board.music ? findTrack(folder("music"), board.music.track) : null;
   if (music) music = prepareMusic(music, { work, ffmpeg, probe, loudness });
@@ -300,7 +302,6 @@ async function render(id, options) {
 
       let offset = 0;
       const lines = spoken[lang].scenes.flatMap(({ time }) => { const at = offset; offset += (time.frames / FPS) * 1000; return captionsOf(time.words, PLATFORMS[platform].maxChars).map((c) => ({ text: c.text, startMs: Math.round(at + c.startMs), endMs: Math.round(at + c.endMs) })); });
-      save(path.join(results, `${name}.srt`), serializeSrt({ lines: lines.map((p) => [{ text: p.text, startMs: p.startMs, endMs: p.endMs, timestampMs: null, confidence: null }]) }));
       const size = PLATFORMS[platform];
       const review = measure(partial, { width: size.width * PROFILES[profile].scale, height: size.height * PROFILES[profile].scale, fps: PROFILES[profile].fps, silent, seconds: frames / FPS, captions: lines,
         match: lines.length && ((file) => understood(file, spoken[lang].scenes, lang)) });
@@ -309,7 +310,9 @@ async function render(id, options) {
       const stills = list.map((p, i) => { const still = path.join(work, `frame-${String(i).padStart(2, "0")}.jpg`); ffmpeg("-ss", String((start + p.time.frames * 0.8) / FPS), "-i", partial, "-frames:v", "1", "-q:v", "3", fresh(still)); start += p.time.frames; return still; });
       sheet(stills, path.join(results, `${name}.jpg`), size.tall);
       fs.renameSync(partial, output);
-      save(recordFile, Object.assign(record, { [name]: sha256File(output) }));
+      const captions = path.join(results, `${name}.srt`);
+      save(captions, serializeSrt({ lines: lines.map((p) => [{ text: p.text, startMs: p.startMs, endMs: p.endMs, timestampMs: null, confidence: null }]) }));
+      save(recordFile, Object.assign(record, { [name]: sha256File(output), [`${name}.srt`]: sha256File(captions) }));
       reviews.push({ ...review, file: `${name}.mp4`, lang, platform, style, profile, scenesDrawn: drawn, scenes: list.length });
       times.push(`${name}: ${seconds(since)} for ${(frames / FPS).toFixed(0)}s of video, ${drawn} of ${list.length} scenes drawn`);
       console.log(`${name}: ${review.passed ? "passed every check" : `FAILED ${review.checks.filter((c) => !c.ok).map((c) => `${c.name} (${c.value})`).join(", ")}`}\n  ${output}`);

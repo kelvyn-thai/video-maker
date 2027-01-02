@@ -127,7 +127,7 @@ export async function speakAll({ voice, lang, sentences, cache, work, recordings
           const off = +mismatch(j.text, heard[i], lang, dictionary).toFixed(3);
           if (!j.best || off < j.best.off) j.best = { take: j.take, heard: heard[i], off };
           if (off > LIMIT && attempt < (engine || provider === "magpie" ? TRIES : 1)) return true;
-          const partial = `${j.file}.partial.wav`;
+          const partial = `${j.file}.${process.pid}.partial.wav`; // another storyboard may speak the same sentence now
           const duration = tidy(j.best.take, partial, work);
           save(j.note, { text: j.text, heard: j.best.heard, off: j.best.off, tries: attempt, duration });
           fs.renameSync(partial, j.file); // last: the sound file means the sentence is finished
